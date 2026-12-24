@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fac624">
+<title>Vistoria de campo</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="campo">
+<div class="topo">
+  <input id="busca" type="search" placeholder="Fazenda: nome ou código" aria-label="Buscar fazenda" autocomplete="off">
+  <button id="abrirLista">Lançados</button>
+  <div id="resultados" hidden></div>
+</div>
+<main class="area-mapa">
+  <div id="mapa"></div>
+  <div class="sobre-mapa">
+    <button id="aqui" hidden></button>
+    <button id="centrar">Onde estou</button>
+  </div>
+</main>
+<section class="painel" aria-label="Talhões marcados">
+  <div class="linha">
+    <div class="cresce"><strong id="contagem">Carregando talhões…</strong><p class="fino" id="detalhe"></p></div>
+    <button class="limpo" id="limpar" hidden>Limpar</button>
+    <button id="todos" hidden>Marcar todos</button>
+  </div>
+  <div class="fichas talhoes" id="fichas" hidden></div>
+  <div class="linha">
+    <button id="drone">Fotos do drone</button>
+    <button class="principal cresce" id="continuar" disabled>Escolher o problema</button>
+  </div>
+</section>
+
+<section class="folha" id="form" role="dialog" aria-modal="true" aria-labelledby="tituloForm" hidden>
+  <header><h2 id="tituloForm">O que você viu?</h2><button data-fechar>Voltar ao mapa</button></header>
+  <div class="corpo">
+    <p id="resumoForm"></p>
+    <button id="repetir" hidden></button>
+    <div class="grupo"><h3>Tipo</h3><div class="tipos" id="tipos"></div></div>
+    <div class="grupo" id="gItens" hidden><h3>Qual? Pode marcar mais de um</h3><div class="fichas" id="itens"></div></div>
+    <div class="grupo" id="gNivel" hidden>
+      <h3 id="rotNt"></h3><div class="segmento" id="nt"></div>
+      <h3 id="rotNc">Nível no carreador</h3><div class="segmento" id="nc"></div>
+      <button id="abrirDif" aria-expanded="false">Algum talhão está diferente?</button>
+      <div id="dif" hidden></div>
+    </div>
+    <div class="grupo" id="gAerea" hidden><h3>Tem porte para aplicação aérea?</h3><div class="segmento" id="aerea"></div></div>
+    <div class="grupo"><h3>Fotos</h3>
+      <div class="fotos" id="fotos"></div>
+      <div class="linha"><button class="cresce" id="camera">Tirar foto</button><button class="cresce" id="galeria">Escolher da galeria</button></div>
+    </div>
+    <div class="grupo"><h3><label for="obs">Observação (se precisar)</label></h3><textarea id="obs" rows="3"></textarea></div>
+  </div>
+  <footer><p class="erro" id="erroForm" role="alert" hidden></p><button class="principal" id="salvar">Salvar</button></footer>
+</section>
+
+<section class="folha" id="pronto" role="dialog" aria-modal="true" aria-labelledby="tituloPronto" hidden>
+  <header><h2 id="tituloPronto"></h2></header>
+  <div class="corpo"><pre class="msg" id="msg"></pre><p class="fino estado-envio" role="status" hidden></p></div>
+  <footer><button class="zap" id="zap">Enviar no WhatsApp</button><button id="novo">Novo lançamento</button></footer>
+</section>
+
+<section class="folha" id="lancados" role="dialog" aria-modal="true" aria-labelledby="tituloLista" hidden>
+  <header><h2 id="tituloLista">Lançados neste aparelho</h2><button data-fechar>Voltar ao mapa</button></header>
+  <div class="corpo"><p class="fino estado-envio" hidden></p><div class="grupo" id="listaOc"></div><button class="limpo" id="sair" hidden>Sair deste aparelho</button></div>
+</section>
+
+<section class="folha" id="quem" role="dialog" aria-modal="true" aria-labelledby="tituloQuem" hidden>
+  <header><h2 id="tituloQuem">Quem está usando este aparelho?</h2></header>
+  <form class="corpo" id="formQuem"><div class="grupo"><label for="nome">Seu nome aparece nos avisos.</label><input id="nome" required maxlength="40" autocomplete="name"></div><button class="principal">Começar</button></form>
+</section>
+
+<div id="aviso" role="status" hidden><span></span><button hidden></button></div>
+<input type="file" id="arqCamera" accept="image/*" capture="environment" hidden>
+<input type="file" id="arqGaleria" accept="image/*" multiple hidden>
+<!-- Sem accept de propósito: no Android a galeria apaga o GPS da foto; pelo seletor de arquivos ele vem junto. -->
+<input type="file" id="arqDrone" multiple hidden>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="comum.js"></script>
+<script src="nuvem.js"></script>
+<script src="campo.js"></script>
+</body>
+</html>
