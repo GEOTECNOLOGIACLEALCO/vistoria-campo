@@ -15,6 +15,7 @@ h1,h2,h3,p{margin:0}
 .fino{color:var(--cinza);font-size:14px}
 .erro{color:var(--vermelho);font-weight:600}
 .num-talhao{color:#fff;font-weight:700;font-size:13px;text-align:center;line-height:20px;text-shadow:0 0 3px #000,0 0 3px #000,0 0 5px #000}
+.num-talhao i{display:inline-block;width:16px;height:16px;margin-left:3px;border-radius:8px;border:1.5px solid #fff;font:700 10px/13px system-ui,sans-serif;text-shadow:none;vertical-align:1px}
 .leaflet-container{background:#cfd3c4;font:inherit}
 
 /* campo */
@@ -36,8 +37,14 @@ h1,h2,h3,p{margin:0}
 .fichas.talhoes{max-height:112px;overflow:auto;padding:2px}
 .fichas button{border-radius:24px;padding:0 16px}
 .fichas.talhoes button{min-width:52px;padding:0 10px;border-radius:10px;font-weight:650}
+.fichas button.feito{position:relative}
+.fichas button.feito::after{content:"";position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:5px;background:var(--n);border:1px solid #fff}
+#ultimo{display:flex;gap:12px;justify-content:space-between;align-items:center;text-align:left;font-size:14px;padding:8px 14px;background:var(--fundo)}
+#ultimo span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.fotos-grandes img{width:100%;border-radius:12px;display:block}
 .fichas button.sem-mapa{border-style:dashed}
 [aria-pressed=true]{background:var(--amarelo)!important;border-color:var(--tinta)!important;font-weight:650;box-shadow:inset 0 0 0 1px var(--tinta)}
+[aria-pressed=mixed]{background:#fff3c4;border:1px dashed var(--tinta)}
 .folha{position:fixed;inset:0;z-index:50;background:var(--fundo);display:flex;flex-direction:column}
 .folha header{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--amarelo);padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
 .folha header h2{font-size:18px}

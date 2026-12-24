@@ -138,7 +138,7 @@ async function enviarUma(oc) {
   const r = await sb.from('vistorias').upsert({ id, data, quem, tipo, itens, talhoes, nt, nc, aerea, obs, fotos, local, cana, pontos: pontosDe(oc), apagada: !!oc.apagada });
   if (r.error) return { status: r.status, code: r.error.code, message: r.error.message };
   // Só dá como enviado se não foi corrigido durante o envio.
-  if (oc.apagada) { if ((await dbLer('oc', id))?.rev === oc.rev) await dbApagar(oc); }
+  if (oc.apagada) { recebidas.delete(id); if ((await dbLer('oc', id))?.rev === oc.rev) await dbApagar(oc); }
   else await dbMudar('oc', id, x => x.rev === oc.rev ? { ...x, pend: 0 } : x);
   return null;
 }
@@ -165,5 +165,13 @@ async function receber() {
   }
   ultimaMudanca = maior;
   return mudou;
+}
+// Cópia no aparelho, para o celular mostrar os lançamentos também sem internet.
+const guardarRecebidas = () => dbGravar('base', { id: 'recebidas', ultimaMudanca, dados: [...recebidas.values()] });
+async function abrirRecebidas() {
+  const b = await dbLer('base', 'recebidas');
+  if (!b) return;
+  ultimaMudanca = b.ultimaMudanca;
+  b.dados.forEach(x => recebidas.set(x.id, x));
 }
 const vistoriasRecebidas = () => [...recebidas.values()].filter(x => !x.apagada);

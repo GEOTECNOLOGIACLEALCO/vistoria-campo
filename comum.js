@@ -11,6 +11,7 @@ const CATALOGO = {
 // Como o item aparece na tela e na mensagem (na base fica como sempre foi).
 const ROTULO = { 'Erosao': 'Erosão', 'Acumulo de vinhaça': 'Excesso de vinhaça', 'Pisoteio fertirrigaçao': 'Pisoteio da fertirrigação', 'Pisoteio colheita': 'Pisoteio da colheita', 'Equipamento fertirrigaçao': 'Equipamento de fertirrigação', 'Planta Nativa': 'Planta nativa' };
 const rotulo = i => ROTULO[i] || i;
+const COR_TALHAO = { fillColor: '#b9dd7a' }; // talhão sem destaque no mapa
 const COR = { ALTO: '#c8102e', BAIXO: '#e8a200', AUSENTE: '#2f74b5', '': '#6b7280' };
 
 const $ = s => document.querySelector(s);
@@ -204,18 +205,20 @@ function csvPowerBI(ocs) {
 }
 
 // ---------- mapa ----------
-function criarMapa(id) {
+// `selo` devolve o que aparece junto do número do talhão, de perto.
+function criarMapa(id, selo = () => '') {
   const mapa = L.map(id, { preferCanvas: true, renderer: L.canvas({ tolerance: 6, padding: 0.3 }), zoomControl: false, zoomSnap: 0.5 });
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 17, attribution: 'Imagem: Esri' }).addTo(mapa);
   const numeros = L.layerGroup().addTo(mapa);
-  mapa.on('moveend', () => {
+  mapa.numerar = () => {
     numeros.clearLayers();
     if (mapa.getZoom() < 14) return;
     const b = mapa.getBounds();
     let n = 0;
     for (const t of talhoes.values()) if (t.centro && b.contains(t.centro) && n++ < 300)
-      L.marker(t.centro, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'num-talhao', html: esc(t.n), iconSize: [40, 20] }) }).addTo(numeros);
-  });
+      L.marker(t.centro, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'num-talhao', html: esc(t.n) + selo(t.c), iconSize: [60, 20] }) }).addTo(numeros);
+  };
+  mapa.on('moveend', mapa.numerar);
   return mapa;
 }
 const limites = ts => { const c = ts.filter(t => t.caixa).flatMap(t => t.caixa); return c.length ? L.latLngBounds(c) : null; };

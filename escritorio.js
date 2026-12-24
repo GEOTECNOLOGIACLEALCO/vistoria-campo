@@ -27,7 +27,7 @@ function pintarMapa() {
   }
   for (const [c, camada] of camadas) {
     const u = ultimo.get(c);
-    camada.setStyle(u ? { stroke: perto, color: '#fff', weight: 1.5, fillColor: COR[u.n], fillOpacity: perto ? .75 : 1 } : { stroke: perto, color: '#fff', weight: .6, fillOpacity: perto ? .04 : .3, fillColor: '#fff' });
+    camada.setStyle(u ? { stroke: perto, color: '#fff', weight: 1.5, fillColor: COR[u.n], fillOpacity: perto ? .75 : 1 } : { stroke: perto, color: '#fff', weight: .6, fillOpacity: perto ? .08 : .55, ...COR_TALHAO });
     camada.oc = u?.oc;
   }
   const area = [...ultimo.keys()].reduce((s, c) => s + (talhoes.get(c)?.area || 0), 0);
