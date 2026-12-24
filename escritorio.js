@@ -1,14 +1,16 @@
 'use strict';
 let mapa, camadas = new Map(), todas = [], filtradas = [], aberta = null, limite = 100, urls = [], perto = false, historico = [], avisoRede = '';
 
-const piorDaOc = oc => pior(...oc.talhoes.flatMap(t => Object.values(nivelDe(oc, t))));
+// `vis` são os problemas do lançamento que passam no filtro.
+const piorDaOc = oc => pior(...oc.vis.flatMap(p => [p.nt, p.nc]));
 
 function filtrar() {
   const de = $('#de').value, ate = $('#ate').value, tipo = $('#tipo').value, item = $('#item').value, q = semAcento($('#faz').value.trim());
   filtradas = todas.filter(oc => {
     const d = oc.data.slice(0, 10);
-    return (!de || d >= de) && (!ate || d <= ate) && (!tipo || oc.tipo === tipo) && (!item || oc.itens.includes(item))
-      && (!q || dosTalhoes(oc).some(t => t.faz.includes(q) || semAcento(t.nomeFaz).includes(q)));
+    oc.vis = pontosDe(oc).filter(p => (!tipo || p.tipo === tipo) && (!item || p.itens.includes(item)));
+    return oc.vis.length && (!de || d >= de) && (!ate || d <= ate)
+      && (!q || talhoesDe(chavesDe(oc.vis)).some(t => t.faz.includes(q) || semAcento(t.nomeFaz).includes(q)));
   });
   aberta = null; limite = 100;
   pintarMapa(); desenhar();
@@ -18,19 +20,24 @@ function filtrar() {
 function pintarMapa() {
   const ultimo = new Map();
   perto = mapa.getZoom() >= 13; // de longe o contorno branco esconderia as cores
-  for (const oc of filtradas) for (const t of oc.talhoes) if (!ultimo.has(t.c)) ultimo.set(t.c, { oc, n: pior(...Object.values(nivelDe(oc, t))) });
+  for (const oc of filtradas) for (const p of oc.vis) for (const c of p.talhoes) {
+    const u = ultimo.get(c);
+    if (!u) ultimo.set(c, { oc, n: pior(p.nt, p.nc) });
+    else if (u.oc === oc) u.n = pior(u.n, p.nt, p.nc);
+  }
   for (const [c, camada] of camadas) {
     const u = ultimo.get(c);
     camada.setStyle(u ? { stroke: perto, color: '#fff', weight: 1.5, fillColor: COR[u.n], fillOpacity: perto ? .75 : 1 } : { stroke: perto, color: '#fff', weight: .6, fillOpacity: perto ? .04 : .3, fillColor: '#fff' });
     camada.oc = u?.oc;
   }
   const area = [...ultimo.keys()].reduce((s, c) => s + (talhoes.get(c)?.area || 0), 0);
-  $('#resumo').innerHTML = `<strong>${filtradas.length.toLocaleString('pt-BR')} ${filtradas.length === 1 ? 'ocorrência' : 'ocorrências'}</strong><p class="fino">${ultimo.size.toLocaleString('pt-BR')} talhões, ${num(area, 0)} ha</p>${avisoRede ? `<p class="erro">${avisoRede}</p>` : ''}`;
+  const n = filtradas.reduce((s, oc) => s + oc.vis.length, 0);
+  $('#resumo').innerHTML = `<strong>${n.toLocaleString('pt-BR')} ${n === 1 ? 'ocorrência' : 'ocorrências'}</strong><p class="fino">${ultimo.size.toLocaleString('pt-BR')} talhões, ${num(area, 0)} ha</p>${avisoRede ? `<p class="erro">${avisoRede}</p>` : ''}`;
 }
 
 function desenhar() {
-  $('#lista').innerHTML = filtradas.slice(0, limite).map(oc => `<button class="oc" data-id="${esc(oc.id)}" aria-expanded="${oc.id === aberta}" style="--n:${COR[piorDaOc(oc)]}"><strong>${esc(oc.itens.map(rotulo).join(', ') || CATALOGO[oc.tipo].nome)}</strong>
-    ${porFazenda(oc).map(x => `<span>${esc(x.nome)}: ${x.ts.length > 1 ? 'talhões' : 'talhão'} ${x.ts.map(t => esc(t.n)).join(', ')}</span>`).join('')}
+  $('#lista').innerHTML = filtradas.slice(0, limite).map(oc => `<button class="oc" data-id="${esc(oc.id)}" aria-expanded="${oc.id === aberta}" style="--n:${COR[piorDaOc(oc)]}"><strong>${esc(itensDe(oc.vis).map(rotulo).join(', ') || CATALOGO[oc.vis[0].tipo].nome)}</strong>
+    ${porFazenda(chavesDe(oc.vis)).map(x => `<span>${esc(x.nome)}: ${x.ts.length > 1 ? 'talhões' : 'talhão'} ${x.ts.map(t => esc(t.n)).join(', ')}</span>`).join('')}
     <span class="fino">${dataBr(oc.data)}${oc.quem ? ', ' + esc(oc.quem) : ''}${oc.fotos.length ? `, ${oc.fotos.length} foto${oc.fotos.length > 1 ? 's' : ''}` : ''}</span></button>${oc.id === aberta ? '<div class="aberta" id="aberta"></div>' : ''}`).join('')
     + (filtradas.length > limite ? '<div class="aberta"><button data-mais>Mostrar mais</button></div>' : '')
     || '<p style="padding:16px">Nenhuma ocorrência com esses filtros.</p>';
@@ -43,7 +50,7 @@ async function abrir(id, irAoMapa = true) {
   if (i >= limite) limite = i + 20;
   desenhar();
   if (!aberta) return;
-  const oc = filtradas[i], b = limites(dosTalhoes(oc));
+  const oc = filtradas[i], b = limites(talhoesDe(chavesDe(oc.vis)));
   if (irAoMapa && b) mapa.fitBounds(b, { padding: [60, 60], maxZoom: 16 });
   const fotos = (await Promise.all(oc.fotos.map(blobDaFoto))).filter(Boolean);
   if (aberta !== id) return;
@@ -53,7 +60,7 @@ async function abrir(id, irAoMapa = true) {
 }
 
 function opcoesItem() {
-  const antes = $('#item').value, tipo = $('#tipo').value, itens = [...new Set(todas.filter(o => !tipo || o.tipo === tipo).flatMap(o => o.itens))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const antes = $('#item').value, tipo = $('#tipo').value, itens = itensDe(todas.flatMap(pontosDe).filter(p => !tipo || p.tipo === tipo)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   $('#item').innerHTML = '<option value="">Todos</option>' + itens.map(i => `<option value="${esc(i)}">${esc(rotulo(i))}</option>`).join('');
   $('#item').value = itens.includes(antes) ? antes : '';
 }

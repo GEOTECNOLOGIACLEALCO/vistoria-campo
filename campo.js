@@ -1,7 +1,9 @@
 'use strict';
 let mapa, camadas = new Map(), marcados = new Set(), fazFoco = null, gps = null, pontoGps = null, centrou = false;
 let f = vazio(), fotosApagar = [], ultimaOc = null;
-function vazio() { return { id: null, data: null, tipo: '', itens: [], nt: '', nc: '', difs: {}, aerea: '', obs: '', fotos: [], local: null }; }
+// pontos: problemas já anotados. b: o que está sendo marcado agora, que pode ter itens de vários tipos nos mesmos talhões.
+function vazio() { return { id: null, data: null, pontos: [], b: bloco(), cana: '', obs: '', fotos: [], local: null }; }
+function bloco(talhoes = null) { return { talhoes, aba: '', tipos: {} }; } // talhoes null = todos os marcados no mapa
 
 const estiloTalhao = c => marcados.has(c)
   ? { color: '#fff', weight: 3, fillColor: '#fac624', fillOpacity: .7 }
@@ -120,67 +122,105 @@ function desenharFotos() {
 const seg = (id, valores, atual) => $(id).innerHTML = valores.map(([v, r]) => `<button data-v="${v}" aria-pressed="${v === atual}">${r}</button>`).join('');
 const NIVEIS = [['ALTO', 'Alto'], ['BAIXO', 'Baixo'], ['AUSENTE', 'Ausente']];
 
+const DANINHA = 'PLANTAS DANINHAS', SUGESTOES = ['entrelinha', 'bordadura', 'curvas', 'manchas'];
+const doTipo = t => f.b.tipos[t] ||= { itens: [], nt: '', nc: '', aerea: '', det: '' };
+const talhoesDoBloco = () => [...marcados].filter(c => !f.b.talhoes || f.b.talhoes.has(c));
+const pontosDoBloco = () => Object.entries(f.b.tipos).filter(([, x]) => x.itens.length)
+  .map(([tipo, x]) => ({ tipo, ...x, det: x.det.trim(), talhoes: talhoesDoBloco() }));
+const palavras = s => s.split(',').map(x => x.trim()).filter(Boolean);
+
 function desenharForm() {
   $('#erroForm').hidden = true;
-  const ts = [...marcados].map(c => talhoes.get(c)).sort(ordemTalhao), daninha = f.tipo === 'PLANTAS DANINHAS';
-  const fs = porFazenda({ talhoes: ts.map(t => ({ c: t.c })) });
-  $('#resumoForm').innerHTML = fs.map(x => `<strong>${esc(x.nome)}</strong><br>${x.ts.length > 1 ? 'Talhões' : 'Talhão'} ${x.ts.map(t => esc(t.n)).join(', ')} (${num(areaDe(x.ts))} ha)`).join('<br>');
-  $('#tipos').innerHTML = Object.entries(CATALOGO).map(([k, v]) => `<button data-v="${k}" aria-pressed="${k === f.tipo}">${v.nome}</button>`).join('');
-  $('#gItens').hidden = $('#gNivel').hidden = !f.tipo;
-  if (f.tipo) $('#itens').innerHTML = [...new Set([...CATALOGO[f.tipo].itens, 'Outro', ...f.itens])].map(i => `<button data-v="${esc(i)}" aria-pressed="${f.itens.includes(i)}">${esc(rotulo(i))}</button>`).join('');
-  $('#rotNt').textContent = (daninha ? 'Nível no talhão' : 'Intensidade') + (ts.length > 1 ? ', vale para todos os marcados' : '');
-  seg('#nt', NIVEIS, f.nt); seg('#nc', NIVEIS, f.nc);
-  $('#rotNc').hidden = $('#nc').hidden = $('#gAerea').hidden = !daninha;
-  seg('#aerea', [['SIM', 'Sim'], ['NÃO', 'Não']], f.aerea);
-  $('#abrirDif').hidden = ts.length < 2;
-  if (ts.length < 2) $('#dif').hidden = true;
-  $('#dif').innerHTML = ts.map(t => {
-    const d = f.difs[t.c] || {}, linha = (campo, nome) => `<span class="fino">${nome}</span><div class="segmento" data-c="${esc(t.c)}" data-campo="${campo}">${NIVEIS.map(([v, r]) => `<button data-v="${v}" aria-pressed="${(d[campo] ?? f[campo]) === v}">${r}</button>`).join('')}</div>`;
-    return `<div class="dif"><strong>Talhão ${esc(t.n)}${fs.length > 1 ? ', ' + esc(t.nomeFaz) : ''}</strong>${linha('nt', daninha ? 'No talhão' : 'Intensidade')}${daninha ? linha('nc', 'No carreador') : ''}</div>`;
-  }).join('');
-  $('#salvar').textContent = ts.length > 1 ? `Salvar nos ${ts.length} talhões` : 'Salvar';
+  const fs = porFazenda([...marcados]), aba = f.b.aba, x = aba ? doTipo(aba) : null, daninha = aba === DANINHA;
+  $('#resumoForm').innerHTML = fs.map(z => `<strong>${esc(z.nome)}</strong><br>${z.ts.length > 1 ? 'Talhões' : 'Talhão'} ${z.ts.map(t => esc(t.n)).join(', ')} (${num(areaDe(z.ts))} ha)`).join('<br>');
+  $('#gPontos').hidden = !f.pontos.length;
+  $('#pontos').innerHTML = f.pontos.map((p, i) => `<article class="item-lista"><div><strong>${esc(textoPonto(p))}</strong>${porFazenda(p.talhoes).map(z => `<p class="fino">${fs.length > 1 ? esc(z.nome) + ': ' : ''}${esc(textoTalhoes(z.ts))}</p>`).join('')}</div><div class="fichas"><button data-a="mudar" data-i="${i}">Corrigir</button><button data-a="tirar" data-i="${i}">Tirar</button></div></article>`).join('');
+  const escolhidos = new Set(talhoesDoBloco());
+  $('#gOnde').hidden = marcados.size < 2;
+  $('#onde').innerHTML = fs.map(z => `${fs.length > 1 ? `<p class="fino">${esc(z.nome)}</p>` : ''}<div class="fichas talhoes">${z.ts.map(t => `<button data-c="${esc(t.c)}" aria-pressed="${escolhidos.has(t.c)}" aria-label="Talhão ${esc(t.n)}">${esc(t.n)}</button>`).join('')}</div>`).join('')
+    + (escolhidos.size < marcados.size ? '<button data-todos>Todos os marcados</button>' : '');
+  $('#tipos').innerHTML = Object.entries(CATALOGO).map(([k, v]) => { const n = f.b.tipos[k]?.itens.length; return `<button data-v="${k}" aria-pressed="${k === aba}">${v.nome}${n ? ` (${n})` : ''}</button>`; }).join('');
+  for (const g of ['#gItens', '#gNivel', '#gDet']) $(g).hidden = !aba;
+  $('#gAerea').hidden = !daninha;
+  if (aba) {
+    $('#rotItens').textContent = `${CATALOGO[aba].nome}: qual? Pode marcar mais de um`;
+    $('#itens').innerHTML = unicos([...CATALOGO[aba].itens, 'Outro', ...x.itens]).map(i => `<button data-v="${esc(i)}" aria-pressed="${x.itens.includes(i)}">${esc(rotulo(i))}</button>`).join('');
+    $('#rotNt').textContent = daninha ? 'Nível no talhão' : 'Intensidade (se quiser)';
+    seg('#nt', NIVEIS, x.nt); seg('#nc', NIVEIS, x.nc);
+    $('#rotNc').hidden = $('#nc').hidden = !daninha;
+    seg('#aerea', [['SIM', 'Sim'], ['NÃO', 'Não']], x.aerea);
+    $('#sugestoes').innerHTML = SUGESTOES.map(s => `<button data-v="${s}" aria-pressed="${palavras(x.det).includes(s)}">${s}</button>`).join('');
+    $('#det').value = x.det;
+  }
+  seg('#cana', [['Cana planta', 'Planta'], ['Cana soca', 'Soca']], f.cana);
+  $('#outro').textContent = marcados.size > 1 ? 'Anotar outro problema, em outros talhões' : 'Anotar outro problema';
+  const novos = pontosDoBloco().length, n = f.pontos.length + novos, ts = escolhidos.size;
+  $('#outro').hidden = !novos;
+  $('#salvar').textContent = n > 1 ? `Salvar ${n} problemas` : !f.pontos.length && ts > 1 ? `Salvar nos ${ts} talhões` : 'Salvar';
 }
+function mostrarErro(e) { $('#erroForm').textContent = e; $('#erroForm').hidden = !e; }
 function abrirForm() {
-  const u = JSON.parse(localStorage.ultimo || 'null'), b = $('#repetir');
-  b.hidden = !u || !!f.tipo;
-  if (u) { b.textContent = `Igual ao último: ${u.itens.map(rotulo).join(', ')}`; b.onclick = () => { Object.assign(f, structuredClone(u)); b.hidden = true; desenharForm(); }; }
-  $('#obs').value = f.obs; $('#erroForm').hidden = true; $('#dif').hidden = !Object.keys(f.difs).length;
+  // Talhão desmarcado no mapa sai também do que já estava anotado.
+  const antes = f.pontos.length;
+  f.pontos = f.pontos.map(p => ({ ...p, talhoes: p.talhoes.filter(c => marcados.has(c)) })).filter(p => p.talhoes.length);
+  if (f.pontos.length < antes) avisar('Tirei o que estava anotado só em talhões desmarcados.');
+  if (marcados.size < 2) f.b.talhoes = null;
+  const u = JSON.parse(localStorage.ultimo || 'null')?.tipos, b = $('#repetir');
+  b.hidden = !u || !!f.id || !!f.pontos.length || !!pontosDoBloco().length;
+  if (u) { b.textContent = `Igual ao último: ${Object.values(u).flatMap(x => x.itens).map(rotulo).join(', ')}`; b.onclick = () => { f.b.tipos = structuredClone(u); f.b.aba = Object.keys(u)[0]; b.hidden = true; desenharForm(); }; }
+  $('#obs').value = f.obs;
   $('#tituloForm').textContent = f.id ? 'Corrigir lançamento' : 'O que você viu?';
   desenharForm(); desenharFotos();
   $('#form').hidden = false; $('#form .corpo').scrollTop = 0;
 }
 
+// O que falta no que está sendo marcado. Mostra a aba do tipo com problema.
 function falta() {
-  if (!f.tipo) return 'Escolha o tipo do problema.';
-  if (!f.itens.length) return 'Marque qual é o problema.';
-  if (f.itens.includes('Outro') && !f.obs) return 'Escreva na observação qual é o outro problema.';
-  if (f.tipo === 'PLANTAS DANINHAS' && !f.nt && !f.nc) return 'Marque o nível no talhão ou no carreador.';
+  for (const [tipo, x] of Object.entries(f.b.tipos)) {
+    const nome = CATALOGO[tipo].nome;
+    const e = !x.itens.length ? (x.nt || x.nc || x.aerea || x.det.trim()) && `${nome}: marque qual é o problema.`
+      : !talhoesDoBloco().length ? 'Marque em quais talhões está o problema.'
+      : x.itens.includes('Outro') && !x.det.trim() ? `${nome}: escreva no detalhe qual é o outro problema.`
+      : tipo === DANINHA && !x.nt && !x.nc && `${nome}: marque o nível no talhão ou no carreador.`;
+    if (e) { f.b.aba = tipo; return e; }
+  }
   return '';
+}
+// Passa o que está marcado para a lista de anotados. Devolve se deu certo.
+function anotar() {
+  const e = falta();
+  if (e) { desenharForm(); mostrarErro(e); return false; }
+  f.pontos.push(...pontosDoBloco());
+  f.b = bloco(marcados.size > 1 ? new Set() : null);
+  $('#repetir').hidden = true;
+  return true;
+}
+// Se os problemas são todos nos mesmos talhões, um de cada tipo, devolve no formato do bloco.
+function comoBloco(pontos) {
+  const mesmos = new Set(pontos.map(p => [...p.talhoes].sort().join())).size === 1;
+  if (!mesmos || new Set(pontos.map(p => p.tipo)).size < pontos.length) return null;
+  return Object.fromEntries(pontos.map(({ tipo, itens, nt, nc, aerea, det }) => [tipo, { itens, nt, nc, aerea, det }]));
 }
 async function salvar() {
   f.obs = $('#obs').value.trim();
-  const e = falta();
-  $('#erroForm').hidden = !e; $('#erroForm').textContent = e;
-  if (e) return;
-  const daninha = f.tipo === 'PLANTAS DANINHAS', nc = daninha ? f.nc : '';
-  const ts = [...marcados].map(c => {
-    const t = { c }, d = f.difs[c] || {};
-    if (d.nt !== undefined && d.nt !== f.nt) t.nt = d.nt;
-    if (daninha && d.nc !== undefined && d.nc !== f.nc) t.nc = d.nc;
-    return t;
-  });
-  const perto = gps && [...marcados].includes(talhaoEm(...gps, 300)?.c) ? gps : null;
-  const oc = { id: f.id || crypto.randomUUID(), data: f.data || agora(), quem: localStorage.quem || '', tipo: f.tipo, itens: f.itens, talhoes: ts, nt: f.nt, nc, aerea: daninha ? f.aerea : '', obs: f.obs, fotos: f.fotos.map(x => x.id), local: f.local || perto, pend: NUVEM ? 1 : 0, rev: novaRev() };
+  const e = falta(), pontos = [...f.pontos, ...pontosDoBloco()];
+  if (e) desenharForm();
+  mostrarErro(e || (pontos.length ? '' : 'Marque pelo menos um problema.'));
+  if (e || !pontos.length) return;
+  const perto = gps && marcados.has(talhaoEm(...gps, 300)?.c) ? gps : null;
+  const oc = { id: f.id || crypto.randomUUID(), data: f.data || agora(), quem: localStorage.quem || '', tipo: pontos[0].tipo, itens: itensDe(pontos), talhoes: [...marcados].map(c => ({ c })), nt: '', nc: '', aerea: '', pontos, cana: f.cana, obs: f.obs, fotos: f.fotos.map(x => x.id), local: f.local || perto, pend: NUVEM ? 1 : 0, rev: novaRev() };
   $('#salvar').disabled = true;
   try {
     await dbSalvar(oc, f.fotos.filter(x => x.nova).map(({ id, blob }) => ({ id, blob })), fotosApagar);
   } catch {
-    $('#erroForm').hidden = false; $('#erroForm').textContent = 'Não consegui salvar. Veja se o aparelho tem espaço livre e toque em Salvar de novo.';
+    mostrarErro('Não consegui salvar. Veja se o aparelho tem espaço livre e toque em Salvar de novo.');
     return;
   } finally { $('#salvar').disabled = false; }
-  localStorage.ultimo = JSON.stringify({ tipo: oc.tipo, itens: oc.itens, nt: oc.nt, nc: oc.nc, aerea: oc.aerea });
+  const tipos = comoBloco(pontos);
+  if (tipos) localStorage.ultimo = JSON.stringify({ tipos }); else localStorage.removeItem('ultimo');
   ultimaOc = oc;
-  $('#tituloPronto').textContent = `Salvo em ${ts.length} ${ts.length > 1 ? 'talhões' : 'talhão'}`;
+  const n = pontos.length, ts = chavesDe(pontos).length;
+  $('#tituloPronto').textContent = `Salvo: ${n > 1 ? `${n} problemas` : '1 problema'} em ${ts} ${ts > 1 ? 'talhões' : 'talhão'}`;
   $('#msg').textContent = mensagem(oc);
   $('#form').hidden = true; $('#pronto').hidden = false;
   sincronizar();
@@ -193,8 +233,8 @@ function recomecar() {
 // ---------- lançados ----------
 async function abrirLista() {
   const ocs = (await dbLer('oc')).filter(o => !o.apagada).sort((a, b) => b.data.localeCompare(a.data));
-  $('#listaOc').innerHTML = ocs.map(oc => `<article class="item-lista"><div><strong>${esc(oc.itens.map(rotulo).join(', '))}</strong><p class="fino">${dataBr(oc.data)}${oc.fotos.length ? `, ${oc.fotos.length} foto${oc.fotos.length > 1 ? 's' : ''}` : ''}${NUVEM ? (oc.pend ? '. Aguardando envio' : '. Enviado') : ''}</p></div>
-    ${porFazenda(oc).map(x => `<p>${esc(x.nome)}: ${x.ts.length > 1 ? 'talhões' : 'talhão'} ${x.ts.map(t => esc(t.n)).join(', ')}</p>`).join('')}
+  $('#listaOc').innerHTML = ocs.map(oc => `<article class="item-lista"><div><strong>${esc(itensDe(pontosDe(oc)).map(rotulo).join(', '))}</strong><p class="fino">${dataBr(oc.data)}${oc.fotos.length ? `, ${oc.fotos.length} foto${oc.fotos.length > 1 ? 's' : ''}` : ''}${NUVEM ? (oc.pend ? '. Aguardando envio' : '. Enviado') : ''}</p></div>
+    ${porFazenda(chavesDe(pontosDe(oc))).map(x => `<p>${esc(x.nome)}: ${x.ts.length > 1 ? 'talhões' : 'talhão'} ${x.ts.map(t => esc(t.n)).join(', ')}</p>`).join('')}
     <div class="fichas"><button class="zap" data-a="zap" data-id="${oc.id}">WhatsApp</button><button data-a="corrigir" data-id="${oc.id}">Corrigir</button><button data-a="apagar" data-id="${oc.id}">Apagar</button></div></article>`).join('') || '<p>Nada lançado ainda. Marque os talhões no mapa para começar.</p>';
   $('#lancados').hidden = false;
 }
@@ -209,10 +249,13 @@ async function acaoLista(a, id) {
     return avisar('Lançamento apagado.', 'Desfazer', async () => { await dbSalvar({ ...oc, pend: NUVEM ? 1 : 0, rev: novaRev() }, fotos); sincronizar(); if (!$('#lancados').hidden) abrirLista(); });
   }
   recomecar();
-  f = { ...vazio(), ...oc, difs: Object.fromEntries(oc.talhoes.filter(t => t.nt !== undefined || t.nc !== undefined).map(({ c, ...d }) => [c, d])), fotos: fotos.map(x => ({ ...x, url: URL.createObjectURL(x.blob) })) };
-  marcar(oc.talhoes.map(t => t.c));
+  const pontos = pontosDe(oc), tipos = comoBloco(pontos), marcar1 = oc.talhoes.map(t => t.c).filter(c => talhoes.has(c));
+  f = { ...vazio(), id: oc.id, data: oc.data, cana: oc.cana || '', obs: oc.obs, local: oc.local, fotos: fotos.map(x => ({ ...x, url: URL.createObjectURL(x.blob) })) };
+  if (tipos) f.b = { talhoes: pontos[0].talhoes.length < marcar1.length ? new Set(pontos[0].talhoes) : null, aba: pontos[0].tipo, tipos: structuredClone(tipos) };
+  else { f.pontos = structuredClone(pontos); f.b = bloco(new Set()); }
+  marcar(marcar1);
   $('#lancados').hidden = true;
-  focarFazenda(talhoes.get(oc.talhoes[0].c).faz);
+  if (marcar1.length) focarFazenda(talhoes.get(marcar1[0]).faz);
   abrirForm();
 }
 
@@ -242,11 +285,26 @@ $('#arqDrone').onchange = async e => {
   avisar(`Fotos em ${achados.length} ${achados.length > 1 ? 'talhões' : 'talhão'}. Confira no mapa antes de seguir.`);
 };
 aoTocar('#fotos', b => { const [x] = f.fotos.splice(+b.dataset.i, 1); URL.revokeObjectURL(x.url); if (!x.nova) fotosApagar.push(x.id); desenharFotos(); });
-aoTocar('#tipos', b => { if (f.tipo !== b.dataset.v) { f.tipo = b.dataset.v; f.itens = []; } $('#repetir').hidden = true; desenharForm(); });
-aoTocar('#itens', b => { const v = b.dataset.v; f.itens = f.itens.includes(v) ? f.itens.filter(x => x !== v) : [...f.itens, v]; desenharForm(); });
-for (const k of ['nt', 'nc', 'aerea']) aoTocar('#' + k, b => { f[k] = f[k] === b.dataset.v ? '' : b.dataset.v; desenharForm(); });
-$('#abrirDif').onclick = e => { const d = $('#dif'); d.hidden = !d.hidden; e.currentTarget.setAttribute('aria-expanded', !d.hidden); };
-aoTocar('#dif', b => { const { c, campo } = b.parentElement.dataset; (f.difs[c] ||= {})[campo] = b.dataset.v; desenharForm(); });
+aoTocar('#tipos', b => { f.b.aba = b.dataset.v; desenharForm(); });
+aoTocar('#itens', b => { const v = b.dataset.v, x = doTipo(f.b.aba); x.itens = x.itens.includes(v) ? x.itens.filter(i => i !== v) : [...x.itens, v]; $('#repetir').hidden = true; desenharForm(); });
+for (const k of ['nt', 'nc', 'aerea']) aoTocar('#' + k, b => { const x = doTipo(f.b.aba); x[k] = x[k] === b.dataset.v ? '' : b.dataset.v; desenharForm(); });
+aoTocar('#cana', b => { f.cana = f.cana === b.dataset.v ? '' : b.dataset.v; desenharForm(); });
+aoTocar('#onde', b => {
+  if ('todos' in b.dataset) f.b.talhoes = null;
+  else { const s = new Set(talhoesDoBloco()), c = b.dataset.c; s.has(c) ? s.delete(c) : s.add(c); f.b.talhoes = s; }
+  desenharForm();
+});
+aoTocar('#sugestoes', b => { const v = b.dataset.v, x = doTipo(f.b.aba), l = palavras(x.det); x.det = (l.includes(v) ? l.filter(i => i !== v) : [...l, v]).join(', '); desenharForm(); });
+$('#det').oninput = e => { doTipo(f.b.aba).det = e.target.value; };
+$('#outro').onclick = () => { if (anotar()) { desenharForm(); $('#gPontos').scrollIntoView({ block: 'start' }); } };
+aoTocar('#pontos', b => {
+  const i = +b.dataset.i, p = f.pontos[i];
+  if (b.dataset.a === 'tirar') { f.pontos.splice(i, 1); desenharForm(); return avisar('Problema tirado.', 'Desfazer', () => { f.pontos.splice(i, 0, p); desenharForm(); }); }
+  if (!anotar()) return; // guarda antes o que estava sendo marcado
+  f.pontos.splice(i, 1);
+  f.b = { talhoes: new Set(p.talhoes), aba: p.tipo, tipos: comoBloco([p]) };
+  desenharForm(); $('#gOnde').scrollIntoView({ block: 'start' });
+});
 $('#salvar').onclick = salvar;
 $('#zap').onclick = () => enviarWhatsApp(ultimaOc);
 $('#novo').onclick = () => { $('#pronto').hidden = true; recomecar(); };

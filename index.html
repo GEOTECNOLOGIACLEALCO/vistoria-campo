@@ -40,21 +40,24 @@
   <header><h2 id="tituloForm">O que você viu?</h2><button data-fechar>Voltar ao mapa</button></header>
   <div class="corpo">
     <p id="resumoForm"></p>
+    <div class="grupo" id="gPontos" hidden><h3>Já anotado</h3><div class="grupo" id="pontos"></div></div>
     <button id="repetir" hidden></button>
-    <div class="grupo"><h3>Tipo</h3><div class="tipos" id="tipos"></div></div>
-    <div class="grupo" id="gItens" hidden><h3>Qual? Pode marcar mais de um</h3><div class="fichas" id="itens"></div></div>
+    <div class="grupo" id="gOnde" hidden><h3>Em quais talhões?</h3><div class="grupo" id="onde"></div></div>
+    <div class="grupo"><h3>Tipo. Pode marcar problemas em mais de um</h3><div class="tipos" id="tipos"></div></div>
+    <div class="grupo" id="gItens" hidden><h3 id="rotItens"></h3><div class="fichas" id="itens"></div></div>
     <div class="grupo" id="gNivel" hidden>
       <h3 id="rotNt"></h3><div class="segmento" id="nt"></div>
       <h3 id="rotNc">Nível no carreador</h3><div class="segmento" id="nc"></div>
-      <button id="abrirDif" aria-expanded="false">Algum talhão está diferente?</button>
-      <div id="dif" hidden></div>
     </div>
     <div class="grupo" id="gAerea" hidden><h3>Tem porte para aplicação aérea?</h3><div class="segmento" id="aerea"></div></div>
+    <div class="grupo" id="gDet" hidden><h3><label for="det">Detalhe (se precisar)</label></h3><div class="fichas" id="sugestoes"></div><input id="det" maxlength="200" autocomplete="off"></div>
+    <button id="outro"></button>
+    <div class="grupo"><h3>Cana (se quiser)</h3><div class="segmento dois" id="cana"></div></div>
     <div class="grupo"><h3>Fotos</h3>
       <div class="fotos" id="fotos"></div>
       <div class="linha"><button class="cresce" id="camera">Tirar foto</button><button class="cresce" id="galeria">Escolher da galeria</button></div>
     </div>
-    <div class="grupo"><h3><label for="obs">Observação (se precisar)</label></h3><textarea id="obs" rows="3"></textarea></div>
+    <div class="grupo"><h3><label for="obs">Observação geral (se precisar)</label></h3><textarea id="obs" rows="3" placeholder="Uma por linha"></textarea></div>
   </div>
   <footer><p class="erro" id="erroForm" role="alert" hidden></p><button class="principal" id="salvar">Salvar</button></footer>
 </section>

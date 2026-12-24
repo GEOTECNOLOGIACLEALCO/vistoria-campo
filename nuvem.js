@@ -134,8 +134,8 @@ async function enviarUma(oc) {
     if (error && String(error.statusCode) !== '409') return { status: +error.statusCode || error.status, message: error.message };
     await dbMudar('fotos', id, x => ({ ...x, enviada: true }));
   }
-  const { id, data, quem, tipo, itens, talhoes, nt, nc, aerea, obs, fotos, local } = oc;
-  const r = await sb.from('vistorias').upsert({ id, data, quem, tipo, itens, talhoes, nt, nc, aerea, obs, fotos, local, apagada: !!oc.apagada });
+  const { id, data, quem, tipo, itens, talhoes, nt, nc, aerea, obs, fotos, local, cana = '' } = oc;
+  const r = await sb.from('vistorias').upsert({ id, data, quem, tipo, itens, talhoes, nt, nc, aerea, obs, fotos, local, cana, pontos: pontosDe(oc), apagada: !!oc.apagada });
   if (r.error) return { status: r.status, code: r.error.code, message: r.error.message };
   // Só dá como enviado se não foi corrigido durante o envio.
   if (oc.apagada) { if ((await dbLer('oc', id))?.rev === oc.rev) await dbApagar(oc); }

@@ -6,7 +6,7 @@ const CATALOGO = {
   'PRAGAS': { nome: 'Praga', itens: ['Sphenophorus', 'Cigarrinha', 'Formigas', 'Cupins', 'Broca', 'Lagarta Elasmo', 'Migdolus'] },
   'DOENÇAS': { nome: 'Doença', itens: ['Estria Vermelha', 'Murcha', 'Carvão', 'Ferrugem', 'Raquitismo', 'Podridão Vermelha', 'Escaldadura', 'Mosaico', 'Fusarium spp'] },
   // Mantém o nome usado hoje na base, para o Power BI continuar lendo.
-  'ANALISE FAZENDA': { nome: 'Dano na área', itens: ['Erosao', 'Acumulo de vinhaça', 'Gado solto', 'Geada', 'Florescimento', 'Pisoteio fertirrigaçao', 'Pisoteio colheita', 'Equipamento fertirrigaçao', 'Árvore caída'] },
+  'ANALISE FAZENDA': { nome: 'Dano na área', itens: ['Erosao', 'Acumulo de vinhaça', 'Gado solto', 'Geada', 'Florescimento', 'Pisoteio fertirrigaçao', 'Pisoteio colheita', 'Equipamento fertirrigaçao', 'Árvore caída', 'Assoreamento', 'Falha de brotação'] },
 };
 // Como o item aparece na tela e na mensagem (na base fica como sempre foi).
 const ROTULO = { 'Erosao': 'Erosão', 'Acumulo de vinhaça': 'Excesso de vinhaça', 'Pisoteio fertirrigaçao': 'Pisoteio da fertirrigação', 'Pisoteio colheita': 'Pisoteio da colheita', 'Equipamento fertirrigaçao': 'Equipamento de fertirrigação', 'Planta Nativa': 'Planta nativa' };
@@ -117,37 +117,57 @@ async function dbApagar(oc) {
 }
 
 // ---------- ocorrência ----------
-const nivelDe = (oc, t) => ({ nt: t.nt ?? oc.nt, nc: t.nc ?? oc.nc });
-const pior = (...n) => ['ALTO', 'BAIXO', 'AUSENTE'].find(x => n.includes(x)) || '';
-const dosTalhoes = oc => oc.talhoes.map(t => ({ ...t, ...talhoes.get(t.c) })).filter(t => t.n !== undefined);
-
-function porFazenda(oc) {
+// Um lançamento tem vários problemas (pontos), cada um com tipo, nível e talhões próprios.
+// Lançamento sem pontos (histórico e versão antiga) vira um ponto por nível.
+function pontosDe(oc) {
+  if (oc.pontos?.length) return oc.pontos;
   const m = new Map();
-  for (const t of dosTalhoes(oc)) { if (!m.has(t.faz)) m.set(t.faz, { cod: t.faz, nome: t.nomeFaz, ts: [] }); m.get(t.faz).ts.push(t); }
+  for (const t of oc.talhoes) {
+    const nt = t.nt ?? oc.nt, nc = t.nc ?? oc.nc, k = nt + '|' + nc;
+    if (!m.has(k)) m.set(k, { tipo: oc.tipo, itens: oc.itens, nt, nc, aerea: oc.aerea || '', det: '', talhoes: [] });
+    m.get(k).talhoes.push(t.c);
+  }
+  return [...m.values()];
+}
+const pior = (...n) => ['ALTO', 'BAIXO', 'AUSENTE'].find(x => n.includes(x)) || '';
+const unicos = l => [...new Set(l)];
+const chavesDe = pontos => unicos(pontos.flatMap(p => p.talhoes));
+const itensDe = pontos => unicos(pontos.flatMap(p => p.itens));
+const talhoesDe = chaves => chaves.map(c => talhoes.get(c)).filter(Boolean);
+
+function porFazenda(chaves) {
+  const m = new Map();
+  for (const t of talhoesDe(chaves)) { if (!m.has(t.faz)) m.set(t.faz, { cod: t.faz, nome: t.nomeFaz, ts: [] }); m.get(t.faz).ts.push(t); }
   for (const f of m.values()) f.ts.sort(ordemTalhao);
   return [...m.values()];
 }
 const areaDe = ts => ts.reduce((s, t) => s + t.area, 0);
-const localDe = oc => oc.local || dosTalhoes(oc).find(t => t.centro)?.centro || null;
+const localDe = oc => oc.local || talhoesDe(chavesDe(pontosDe(oc))).find(t => t.centro)?.centro || null;
 
-function textoNivel(tipo, nt, nc) {
-  if (tipo !== 'PLANTAS DANINHAS') return nt ? `intensidade ${nt}` : '';
-  return [nt && `talhão ${nt}`, nc && `carreador ${nc}`].filter(Boolean).join(', ');
+function textoPonto(p) {
+  const nivel = p.tipo === 'PLANTAS DANINHAS'
+    ? [p.nt && `talhão ${p.nt}`, p.nc && `carreador ${p.nc}`, p.aerea && (p.aerea === 'SIM' ? 'com porte para aérea' : 'sem porte para aérea')].filter(Boolean).join(', ')
+    : p.nt && `intensidade ${p.nt}`;
+  return p.itens.map(rotulo).join(', ') + (nivel ? ` (${nivel})` : '') + (p.det ? ` - ${p.det}` : '');
 }
+const textoTalhoes = ts => ts.map(t => 'T' + t.n).join(', ');
 
+// No formato que os especialistas já usam no grupo: a fazenda e um problema por linha.
 function mensagem(oc) {
-  const l = [`*${CATALOGO[oc.tipo].nome.toUpperCase()}: ${oc.itens.map(rotulo).join(', ')}*`];
-  const nivel = textoNivel(oc.tipo, oc.nt, oc.nc);
-  if (nivel) l.push(`Nível: ${nivel}`);
-  for (const f of porFazenda(oc)) {
-    l.push('', `*${f.nome}* (${f.cod})`, `${f.ts.length > 1 ? 'Talhões' : 'Talhão'} ${f.ts.map(t => t.n).join(', ')} (${num(areaDe(f.ts))} ha)`);
-    for (const t of f.ts) {
-      const a = nivelDe(oc, oc.talhoes.find(x => x.c === t.c));
-      if (a.nt !== oc.nt || a.nc !== oc.nc) l.push(`- Talhão ${t.n}: ${textoNivel(oc.tipo, a.nt, a.nc) || 'sem nível'}`);
+  const pontos = pontosDe(oc), fs = porFazenda(chavesDe(pontos)), l = [];
+  fs.forEach((f, i) => {
+    if (i) l.push('');
+    l.push(`*${f.nome}* - ${f.cod}`);
+    if (oc.cana) l.push(oc.cana);
+    l.push('');
+    for (const p of pontos) {
+      const ts = f.ts.filter(t => p.talhoes.includes(t.c));
+      if (ts.length) l.push(`• *${textoTalhoes(ts)}:* ${textoPonto(p)}`);
     }
-  }
-  if (oc.aerea) l.push('', `Porte para aplicação aérea: ${oc.aerea}`);
-  if (oc.obs) l.push('', `Obs.: ${oc.obs}`);
+  });
+  const obs = (oc.obs || '').split('\n').map(x => x.trim()).filter(Boolean);
+  if (obs.length && fs.length > 1) l.push('');
+  l.push(...obs.map(x => `• ${x}`));
   const p = localDe(oc);
   if (p) l.push('', `Local: https://maps.google.com/?q=${p[0].toFixed(6)},${p[1].toFixed(6)}`);
   l.push('', dataBr(oc.data) + (oc.quem ? ` - ${oc.quem}` : ''));
@@ -171,10 +191,14 @@ function csvPowerBI(ocs) {
   const cab = ['ID', 'Data', 'TipoOcorrencia', 'Fazenda', 'Descricao', 'Localizacao.1', 'Localizacao.2', 'Talhao', 'TipoItem', 'Nivel Infestacao Talhao', 'Nivel Infestacao Carreador', 'Observaçoes', 'Foto', 'Área com porte para aplicação aérea?', 'Chave', 'UNIDADE', 'Área Prod.', 'Especialista'];
   const cel = v => { let s = String(v ?? '').replace(/\r?\n/g, ' '); if (/^[=+@]/.test(s)) s = "'" + s; return /[;"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const linhas = [cab];
-  for (const oc of ocs) for (const t of dosTalhoes(oc)) {
-    const { nt, nc } = nivelDe(oc, oc.talhoes.find(x => x.c === t.c));
-    const p = t.centro || ['', ''];
-    for (const item of oc.itens) linhas.push([oc.id, dataBr(oc.data), oc.tipo, t.faz, t.nomeFaz, p[0], p[1], t.n, item, nt, nc, oc.obs, oc.fotos.length || '', oc.aerea, t.c, t.unidade, String(t.area).replace('.', ','), oc.quem]);
+  for (const oc of ocs) {
+    const todos = pontosDe(oc);
+    for (const p of oc.vis || todos) {
+      const id = todos.length > 1 ? `${oc.id}-${todos.indexOf(p) + 1}` : oc.id; // na base, cada ID tem um tipo só
+      const obs = [p.det, oc.obs].filter(Boolean).join('. ');
+      for (const t of talhoesDe(p.talhoes)) for (const item of p.itens)
+        linhas.push([id, dataBr(oc.data), p.tipo, t.faz, t.nomeFaz, t.centro?.[0], t.centro?.[1], t.n, item, p.nt, p.nc, obs, oc.fotos.length || '', p.aerea, t.c, t.unidade, String(t.area).replace('.', ','), oc.quem]);
+    }
   }
   return '\ufeff' + linhas.map(l => l.map(cel).join(';')).join('\r\n');
 }

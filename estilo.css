@@ -53,7 +53,7 @@ h1,h2,h3,p{margin:0}
 .segmento [aria-pressed=true][data-v=ALTO]{background:#c8102e!important;color:#fff}
 .segmento [aria-pressed=true][data-v=BAIXO]{background:#e8a200!important}
 .segmento [aria-pressed=true][data-v=AUSENTE]{background:#2f74b5!important;color:#fff}
-.dif{border-top:1px solid var(--linha);padding-top:10px;display:grid;gap:6px}
+.segmento.dois{grid-template-columns:1fr 1fr}
 .fotos{display:flex;flex-wrap:wrap;gap:8px}
 .fotos figure{margin:0;position:relative}
 .fotos img{width:92px;height:92px;object-fit:cover;border-radius:10px;display:block}
