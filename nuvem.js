@@ -34,7 +34,7 @@ function telaEntrar(papel) {
   return new Promise(ok => {
     const s = document.createElement('section');
     s.className = 'folha'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Entrar');
-    s.innerHTML = `<header><h2>Entrar</h2></header><form class="corpo">
+    s.innerHTML = `<form class="corpo entrar"><div class="marca"><img src="icone.svg" alt="" width="76" height="76"><h2>Vistoria de campo</h2><p class="fino">Entre com seu e-mail e sua senha</p></div>
       <div class="grupo"><label for="email">E-mail</label><input id="email" type="email" required autocomplete="username" autocapitalize="none"></div>
       <div class="grupo"><label for="senha">Senha</label><input id="senha" type="password" required autocomplete="current-password"></div>
       <p class="erro" role="alert" hidden></p><button class="principal">Entrar</button></form>`;

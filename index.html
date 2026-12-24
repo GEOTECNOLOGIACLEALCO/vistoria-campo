@@ -3,79 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fac624">
+<meta name="theme-color" content="#0f172a">
 <title>Vistoria de campo</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Vistoria">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin>
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body class="campo">
-<div class="topo">
-  <input id="busca" type="search" placeholder="Fazenda: nome ou código" aria-label="Buscar fazenda" autocomplete="off">
-  <button id="abrirLista">Lançados</button>
-  <div id="resultados" hidden></div>
-</div>
 <main class="area-mapa">
   <div id="mapa"></div>
+  <div class="topo">
+    <label class="busca"><i data-ic="busca"></i><input id="busca" type="search" placeholder="Buscar fazenda" aria-label="Buscar fazenda por nome ou código" autocomplete="off"></label>
+    <button id="abrirLista"><i data-ic="lista"></i>Lançados<b id="pendentes" hidden></b></button>
+    <div id="resultados" hidden></div>
+  </div>
   <div class="sobre-mapa">
     <button id="aqui" hidden></button>
-    <button id="centrar">Onde estou</button>
+    <button id="centrar" class="redondo" aria-label="Onde estou" title="Onde estou"><i data-ic="alvo"></i></button>
   </div>
+  <div class="legenda" id="legenda" hidden></div>
 </main>
 <section class="painel" aria-label="Talhões marcados">
   <div class="linha">
     <div class="cresce"><strong id="contagem">Carregando talhões…</strong><p class="fino" id="detalhe"></p></div>
-    <button class="limpo" id="limpar" hidden>Limpar</button>
-    <button id="todos" hidden>Marcar todos</button>
+    <button class="mini" id="limpar" hidden>Limpar</button>
   </div>
   <button id="ultimo" hidden></button>
   <div class="fichas talhoes" id="fichas" hidden></div>
   <div class="linha">
-    <button id="drone">Fotos do drone</button>
-    <button class="principal cresce" id="continuar" disabled>Escolher o problema</button>
+    <button id="drone"><i data-ic="drone"></i>Fotos do drone</button>
+    <button class="principal cresce" id="continuar" disabled>O que você viu?<i data-ic="seguir"></i></button>
   </div>
 </section>
 
 <section class="folha" id="form" role="dialog" aria-modal="true" aria-labelledby="tituloForm" hidden>
-  <header><h2 id="tituloForm">O que você viu?</h2><button data-fechar>Voltar ao mapa</button></header>
+  <header><button class="redondo" data-fechar aria-label="Voltar ao mapa"><i data-ic="voltar"></i></button><div class="cresce"><h2 id="tituloForm">O que você viu?</h2><p class="fino" id="resumoForm"></p></div></header>
+  <div class="onde" id="gOnde" hidden><p class="fino">Marcar em quais talhões?</p><div class="fichas talhoes" id="onde"></div></div>
   <div class="corpo">
-    <p id="resumoForm"></p>
-    <button id="repetir" hidden></button>
-    <div class="grupo" id="gOnde" hidden><h3>Em quais talhões?</h3><p class="fino">O que você marcar vai só para os selecionados.</p><div class="grupo" id="onde"></div></div>
-    <div class="grupo"><h3>Tipo. Pode marcar problemas em mais de um</h3><div class="tipos" id="tipos"></div></div>
-    <div class="grupo" id="gItens" hidden><h3 id="rotItens"></h3><div class="fichas" id="itens"></div></div>
-    <div class="grupo" id="cartoes" hidden></div>
-    <div class="grupo" id="gAerea" hidden><h3>Tem porte para aplicação aérea?</h3><div class="segmento" id="aerea"></div></div>
-    <div class="grupo" id="gAnotado" hidden><h3>Como está ficando</h3><div class="item-lista" id="anotado"></div></div>
-    <div class="grupo"><h3>Cana (se quiser)</h3><div class="segmento dois" id="cana"></div></div>
-    <div class="grupo"><h3>Fotos</h3>
-      <div class="fotos" id="fotos"></div>
-      <div class="linha"><button class="cresce" id="camera">Tirar foto</button><button class="cresce" id="galeria">Escolher da galeria</button></div>
+    <button id="repetir" class="atalho" hidden></button>
+    <div class="cartao">
+      <div class="tipos" id="tipos"></div>
+      <div class="grupo" id="gItens" hidden><h3 id="rotItens"></h3><div class="fichas" id="itens"></div></div>
+      <div class="grupo" id="cartoes" hidden></div>
+      <div class="nivel" id="gAerea" hidden><span>Tem porte para aplicação aérea?</span><div class="segmento dois" id="aerea"></div></div>
     </div>
-    <div class="grupo"><h3><label for="obs">Observação geral (se precisar)</label></h3><textarea id="obs" rows="3" placeholder="Uma por linha"></textarea></div>
+    <div class="cartao" id="gAnotado" hidden><h3>Como está ficando</h3><div class="anotado" id="anotado"></div></div>
+    <div class="cartao"><h3>Fotos</h3>
+      <div class="fotos" id="fotos"></div>
+      <div class="dupla"><button id="camera"><i data-ic="camera"></i>Tirar foto</button><button id="galeria"><i data-ic="foto"></i>Da galeria</button></div>
+    </div>
+    <div class="cartao"><h3>Se quiser completar</h3>
+      <div class="nivel"><span>Cana</span><div class="segmento dois" id="cana"></div></div>
+      <div class="nivel"><label for="obs">Observação geral</label><textarea id="obs" rows="2" placeholder="Uma por linha"></textarea></div>
+    </div>
   </div>
   <footer><p class="erro" id="erroForm" role="alert" hidden></p><button class="principal" id="salvar">Salvar</button></footer>
 </section>
 
 <section class="folha" id="pronto" role="dialog" aria-modal="true" aria-labelledby="tituloPronto" hidden>
-  <header><h2 id="tituloPronto"></h2></header>
-  <div class="corpo"><pre class="msg" id="msg"></pre><p class="fino estado-envio" role="status" hidden></p></div>
-  <footer><button class="zap" id="zap">Enviar no WhatsApp</button><button id="novo">Novo lançamento</button></footer>
+  <div class="corpo"><div class="sucesso"><i data-ic="certo"></i><h2 id="tituloPronto"></h2><p class="fino estado-envio" role="status" hidden></p></div>
+    <div class="grupo"><h3>Mensagem para o grupo</h3><pre class="msg balao" id="msg"></pre></div></div>
+  <footer><button class="zap" id="zap"><i data-ic="conversa"></i>Enviar no WhatsApp</button><button id="novo">Novo lançamento</button></footer>
 </section>
 
 <section class="folha" id="verUltimo" role="dialog" aria-modal="true" aria-labelledby="tituloUltimo" hidden>
-  <header><h2 id="tituloUltimo"></h2><button data-fechar>Voltar ao mapa</button></header>
-  <div class="corpo"><div class="item-lista"><p class="fino" id="quandoUltimo"></p><div class="grupo" id="pontosUltimo"></div></div><div class="grupo fotos-grandes" id="fotosUltimo"></div><div class="grupo"><h3>Lançamento completo</h3><pre class="msg" id="msgUltimo"></pre></div></div>
+  <header><button class="redondo" data-fechar aria-label="Voltar ao mapa"><i data-ic="voltar"></i></button><div class="cresce"><h2 id="tituloUltimo"></h2><p class="fino" id="quandoUltimo"></p></div></header>
+  <div class="corpo"><div class="cartao anotado" id="pontosUltimo"></div><div class="grupo fotos-grandes" id="fotosUltimo"></div><div class="grupo"><h3>Lançamento completo</h3><pre class="msg balao" id="msgUltimo"></pre></div></div>
 </section>
 
 <section class="folha" id="lancados" role="dialog" aria-modal="true" aria-labelledby="tituloLista" hidden>
-  <header><h2 id="tituloLista">Lançados neste aparelho</h2><button data-fechar>Voltar ao mapa</button></header>
-  <div class="corpo"><p class="fino estado-envio" hidden></p><div class="grupo" id="listaOc"></div><button class="limpo" id="sair" hidden>Sair deste aparelho</button></div>
+  <header><button class="redondo" data-fechar aria-label="Voltar ao mapa"><i data-ic="voltar"></i></button><div class="cresce"><h2 id="tituloLista">Lançados neste aparelho</h2><p class="fino estado-envio" hidden></p></div></header>
+  <div class="corpo"><a class="atalho" href="escritorio.html"><i data-ic="painel"></i>Ver painel, comparação e relatórios</a><div class="grupo" id="listaOc"></div><button class="limpo" id="sair" hidden>Sair deste aparelho</button></div>
 </section>
 
 <section class="folha" id="quem" role="dialog" aria-modal="true" aria-labelledby="tituloQuem" hidden>
-  <header><h2 id="tituloQuem">Quem está usando este aparelho?</h2></header>
+  <header><div class="cresce"><h2 id="tituloQuem">Quem está usando este aparelho?</h2></div></header>
   <form class="corpo" id="formQuem"><div class="grupo"><label for="nome">Seu nome aparece nos avisos.</label><input id="nome" required maxlength="40" autocomplete="name"></div><button class="principal">Começar</button></form>
 </section>
 

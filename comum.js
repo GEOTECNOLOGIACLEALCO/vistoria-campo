@@ -2,17 +2,56 @@
 // Partes usadas pelas duas telas (campo e escritório).
 
 const CATALOGO = {
-  'PLANTAS DANINHAS': { nome: 'Planta daninha', itens: ['Colonião', 'Grama-seda', 'Carrapicho', 'Capim-colchão', 'Braquiária', 'Mamona', 'Corda-de-viola', 'Tiririca', 'Mucuna', 'Amargoso', 'Caruru', 'Cloris', 'Planta Nativa'] },
-  'PRAGAS': { nome: 'Praga', itens: ['Sphenophorus', 'Cigarrinha', 'Formigas', 'Cupins', 'Broca', 'Lagarta Elasmo', 'Migdolus'] },
-  'DOENÇAS': { nome: 'Doença', itens: ['Estria Vermelha', 'Murcha', 'Carvão', 'Ferrugem', 'Raquitismo', 'Podridão Vermelha', 'Escaldadura', 'Mosaico', 'Fusarium spp'] },
+  'PLANTAS DANINHAS': { nome: 'Planta daninha', curto: 'Daninha', icone: 'broto', itens: ['Colonião', 'Grama-seda', 'Carrapicho', 'Capim-colchão', 'Braquiária', 'Mamona', 'Corda-de-viola', 'Tiririca', 'Mucuna', 'Amargoso', 'Caruru', 'Cloris', 'Planta Nativa'] },
+  'PRAGAS': { nome: 'Praga', curto: 'Praga', icone: 'inseto', itens: ['Sphenophorus', 'Cigarrinha', 'Formigas', 'Cupins', 'Broca', 'Lagarta Elasmo', 'Migdolus'] },
+  'DOENÇAS': { nome: 'Doença', curto: 'Doença', icone: 'virus', itens: ['Estria Vermelha', 'Murcha', 'Carvão', 'Ferrugem', 'Raquitismo', 'Podridão Vermelha', 'Escaldadura', 'Mosaico', 'Fusarium spp'] },
   // Mantém o nome usado hoje na base, para o Power BI continuar lendo.
-  'ANALISE FAZENDA': { nome: 'Dano na área', itens: ['Erosao', 'Acumulo de vinhaça', 'Gado solto', 'Geada', 'Florescimento', 'Pisoteio fertirrigaçao', 'Pisoteio colheita', 'Equipamento fertirrigaçao', 'Árvore caída', 'Assoreamento', 'Falha de brotação'] },
+  'ANALISE FAZENDA': { nome: 'Dano na área', curto: 'Dano', icone: 'alerta', itens: ['Erosao', 'Acumulo de vinhaça', 'Gado solto', 'Geada', 'Florescimento', 'Pisoteio fertirrigaçao', 'Pisoteio colheita', 'Equipamento fertirrigaçao', 'Árvore caída', 'Assoreamento', 'Falha de brotação'] },
 };
 // Como o item aparece na tela e na mensagem (na base fica como sempre foi).
 const ROTULO = { 'Erosao': 'Erosão', 'Acumulo de vinhaça': 'Excesso de vinhaça', 'Pisoteio fertirrigaçao': 'Pisoteio da fertirrigação', 'Pisoteio colheita': 'Pisoteio da colheita', 'Equipamento fertirrigaçao': 'Equipamento de fertirrigação', 'Planta Nativa': 'Planta nativa' };
 const rotulo = i => ROTULO[i] || i;
 const COR_TALHAO = { fillColor: '#b9dd7a' }; // talhão sem destaque no mapa
-const COR = { ALTO: '#c8102e', BAIXO: '#e8a200', AUSENTE: '#2f74b5', '': '#6b7280' };
+const COR = { ALTO: '#dc2626', BAIXO: '#f59e0b', AUSENTE: '#2563eb', '': '#94a3b8' };
+const NIVEIS = [['ALTO', 'Alto'], ['BAIXO', 'Baixo'], ['AUSENTE', 'Ausente']];
+const NIVEIS_TODOS = [...NIVEIS, ['', 'Sem nível']];
+
+// Desenhos dos ícones (24 x 24, só traço). Vão junto com o app para aparecer também sem internet.
+const ICONES = {
+  busca: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.3-4.3"/>',
+  lista: '<rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9.5 4.5V3h5v1.5M9 10.5h6M9 14h6M9 17.5h3.5"/>',
+  alvo: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/>',
+  drone: '<rect x="9" y="9.5" width="6" height="5" rx="1.5"/><path d="M9.3 10 6.8 7.8M14.7 10l2.5-2.2M9.3 14l-2.5 2.2M14.7 14l2.5 2.2"/><circle cx="5" cy="6" r="2.6"/><circle cx="19" cy="6" r="2.6"/><circle cx="5" cy="18" r="2.6"/><circle cx="19" cy="18" r="2.6"/>',
+  camera: '<path d="M4.5 8H7l1.8-2.8h6.4L17 8h2.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-8A1.5 1.5 0 0 1 4.5 8z"/><circle cx="12" cy="13.2" r="3.4"/>',
+  foto: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.8" r="1.6"/><path d="m3.5 17 5-4.5 4 3.5 3.5-3 4.5 4"/>',
+  certo: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  voltar: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  seguir: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  descer: '<path d="m6 9.5 6 6 6-6"/>',
+  lixo: '<path d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/>',
+  lapis: '<path d="m4 20 1-4L15.8 5.2a1.9 1.9 0 0 1 2.7 0l.3.3a1.9 1.9 0 0 1 0 2.7L8 19z"/>',
+  conversa: '<path d="m4 20 1.3-3.9A8 8 0 1 1 8.2 19z"/><path d="M8.8 10.8h6.4M8.8 13.8h4"/>',
+  repetir: '<path d="M4.5 10a8 8 0 0 1 13.8-3L20 9M20 4.5V9h-4.5M19.5 14a8 8 0 0 1-13.8 3L4 15M4 19.5V15h4.5"/>',
+  relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/>',
+  mapa: '<path d="m3.5 6 5.7-2 5.6 2 5.7-2v14l-5.7 2-5.6-2-5.7 2zM9.2 4v14M14.8 6v14"/>',
+  painel: '<path d="M4 20h16M7 16.5V12M12 16.5v-10M17 16.5V9.5"/>',
+  dividir: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M12 4.5v15"/>',
+  documento: '<path d="M7 3h7l4.5 4.5V21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM14 3v4.5h4.5M9 12.5h6M9 16h6"/>',
+  baixar: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>',
+  tocar: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+  pausar: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+  casa: '<path d="m4 11 8-6.5 8 6.5M6 9.8V20h12V9.8M10 20v-5.5h4V20"/>',
+  area: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z"/>',
+  calendario: '<rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  todos: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  broto: '<path d="M12 21v-9.5M12 14.5c0-4.3-2.8-6.8-8-6.8 0 4.3 2.8 6.8 8 6.8zM12 11.5c0-4.3 2.8-7.2 8-7.5 0 4.8-3 7.5-8 7.5z"/>',
+  inseto: '<path d="M8 10a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM12 6v13M8 10.5H4M8 14.5H4M16 10.5h4M16 14.5h4M9.5 6.8 7.5 4M14.5 6.8l2-2.8"/>',
+  virus: '<circle cx="12" cy="12" r="4.8"/><path d="M12 3v4.2M12 16.8V21M3 12h4.2M16.8 12H21M5.7 5.7l3 3M15.3 15.3l3 3M18.3 5.7l-3 3M8.7 15.3l-3 3"/>',
+  alerta: '<path d="M10.7 4.7 3 18a1.5 1.5 0 0 0 1.3 2.3h15.4A1.5 1.5 0 0 0 21 18L13.3 4.7a1.5 1.5 0 0 0-2.6 0zM12 9.5v4.5M12 17v.2"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
+document.querySelectorAll('[data-ic]').forEach(e => { e.outerHTML = ic(e.dataset.ic); });
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,7 +59,24 @@ const num = (v, d = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, 
 const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const ordemTalhao = (a, b) => a.n.localeCompare(b.n, 'pt-BR', { numeric: true });
 const dataBr = iso => { const [d, h] = iso.split('T'); const [a, m, x] = d.split('-'); return `${x}/${m}/${a}` + (h && h !== '00:00' ? ` ${h}` : ''); };
+const plural = (n, um, varios) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 const agora = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+// ---------- aviso ----------
+let tAviso;
+function avisar(texto, botao, acao) {
+  clearTimeout(tAviso);
+  $('#aviso span').textContent = texto;
+  const b = $('#aviso button');
+  b.hidden = !botao; b.textContent = botao || '';
+  b.onclick = () => { $('#aviso').hidden = true; acao(); };
+  $('#aviso').hidden = false;
+  tAviso = setTimeout(() => $('#aviso').hidden = true, 7000);
+}
+// Publicação nova: com nada aberto na tela, oferece trocar na hora.
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+  if (!document.querySelector('.folha:not([hidden])')) avisar('O app foi atualizado.', 'Abrir a versão nova', () => location.reload());
+});
 
 // ---------- talhões ----------
 const talhoes = new Map();   // chave -> talhão
@@ -175,6 +231,9 @@ function mensagem(oc) {
   return l.join('\n');
 }
 
+// A mensagem como aparece no WhatsApp, com o negrito.
+const balao = oc => esc(mensagem(oc)).replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>');
+
 async function enviarWhatsApp(oc) {
   const texto = mensagem(oc);
   const fotos = (await Promise.all(oc.fotos.map(blobDaFoto))).filter(Boolean);
@@ -195,7 +254,7 @@ function csvPowerBI(ocs) {
   for (const oc of ocs) {
     const todos = pontosDe(oc);
     for (const p of oc.vis || todos) {
-      const id = todos.length > 1 ? `${oc.id}-${todos.indexOf(p) + 1}` : oc.id; // na base, cada ID tem um tipo só
+      const id = todos.length > 1 ? `${oc.id}-${(p.i ?? todos.indexOf(p)) + 1}` : oc.id; // na base, cada ID tem um tipo só
       const obs = [p.det, oc.obs].filter(Boolean).join('. ');
       for (const t of talhoesDe(p.talhoes)) for (const item of p.itens)
         linhas.push([id, dataBr(oc.data), p.tipo, t.faz, t.nomeFaz, t.centro?.[0], t.centro?.[1], t.n, item, p.nt, p.nc, obs, oc.fotos.length || '', p.aerea, t.c, t.unidade, String(t.area).replace('.', ','), oc.quem]);
@@ -205,10 +264,12 @@ function csvPowerBI(ocs) {
 }
 
 // ---------- mapa ----------
+const satelite = () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 17, attribution: 'Imagem: Esri' });
 // `selo` devolve o que aparece junto do número do talhão, de perto.
 function criarMapa(id, selo = () => '') {
   const mapa = L.map(id, { preferCanvas: true, renderer: L.canvas({ tolerance: 6, padding: 0.3 }), zoomControl: false, zoomSnap: 0.5 });
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 17, attribution: 'Imagem: Esri' }).addTo(mapa);
+  satelite().addTo(mapa);
+  mapa.attributionControl.setPrefix(false);
   const numeros = L.layerGroup().addTo(mapa);
   mapa.numerar = () => {
     numeros.clearLayers();

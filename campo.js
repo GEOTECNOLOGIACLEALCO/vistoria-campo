@@ -2,25 +2,14 @@
 let mapa, camadas = new Map(), marcados = new Set(), fazFoco = null, gps = null, pontoGps = null, centrou = false;
 let f = vazio(), fotosApagar = [], ultimaOc = null;
 // marcas: um registro por talhão e item. sel: talhões que recebem o que for marcado (null = todos).
-function vazio() { return { id: null, data: null, marcas: new Map(), sel: null, aba: '', aerea: {}, abertos: new Set(), cana: '', obs: '', fotos: [], local: null }; }
+// juntos: mostra um nível só para todos os problemas. abertos e detalhes: problemas com a linha ou o detalhe aberto.
+function vazio() { return { id: null, data: null, marcas: new Map(), sel: null, aba: '', aerea: {}, juntos: true, abertos: new Set(), detalhes: new Set(), cana: '', obs: '', fotos: [], local: null }; }
 
 // De longe o contorno branco cobria tudo: fica só o preenchimento, e o contorno volta de perto.
 let longe = true, muitoLonge = true;
 const estiloTalhao = c => marcados.has(c)
-  ? { stroke: true, color: longe ? '#1d1d1b' : '#fff', weight: longe ? 1 : 3, fillColor: '#fac624', fillOpacity: longe ? 1 : .7 }
+  ? { stroke: true, color: longe ? '#0f172a' : '#fff', weight: longe ? 1 : 3, fillColor: '#facc15', fillOpacity: longe ? 1 : .7 }
   : { stroke: !longe, color: '#fff', weight: 1.2, ...COR_TALHAO, fillOpacity: muitoLonge ? .95 : longe ? .6 : .12 };
-
-// ---------- aviso ----------
-let tAviso;
-function avisar(texto, botao, acao) {
-  clearTimeout(tAviso);
-  $('#aviso span').textContent = texto;
-  const b = $('#aviso button');
-  b.hidden = !botao; b.textContent = botao || '';
-  b.onclick = () => { $('#aviso').hidden = true; acao(); };
-  $('#aviso').hidden = false;
-  tAviso = setTimeout(() => $('#aviso').hidden = true, 7000);
-}
 
 // ---------- marcar talhões ----------
 function pintar(c) { camadas.get(c)?.setStyle(estiloTalhao(c)); }
@@ -35,18 +24,17 @@ function limpar() { tocado = null; const a = [...marcados]; marcados.clear(); a.
 
 function painel() {
   const ts = [...marcados].map(c => talhoes.get(c)), faz = fazendas.get(fazFoco);
-  $('#contagem').textContent = ts.length ? `${ts.length} ${ts.length > 1 ? 'talhões' : 'talhão'}, ${num(areaDe(ts))} ha` : 'Toque nos talhões com o problema';
+  $('#contagem').textContent = ts.length ? `${plural(ts.length, 'talhão', 'talhões')}, ${num(areaDe(ts))} ha` : 'Toque nos talhões com o problema';
   const outras = new Set(ts.map(t => t.faz)).size;
   $('#detalhe').textContent = outras > 1 ? `Em ${outras} fazendas` : faz ? `${faz.nome} (${faz.cod})` : 'Ou busque a fazenda e marque pelo número';
   $('#limpar').hidden = !ts.length;
   $('#continuar').disabled = !ts.length;
   const todos = faz && faz.talhoes.every(t => marcados.has(t.c));
-  $('#todos').hidden = !faz || todos;
   $('#fichas').hidden = !faz;
   const u = ultimos.get(tocado);
   $('#ultimo').hidden = !u;
-  if (u) $('#ultimo').innerHTML = `<span><strong>Talhão ${esc(talhoes.get(tocado).n)}, lançado em ${dataBr(u.oc.data.slice(0, 10))}</strong><br>${esc(u.pontos.map(textoPonto).join('. '))}</span><u>Ver</u>`;
-  if (faz) $('#fichas').innerHTML = faz.talhoes.map(t => `<button data-c="${esc(t.c)}" class="${t.centro ? '' : 'sem-mapa'}${ultimos.has(t.c) ? ' feito' : ''}" style="--n:${corDoUltimo(t.c)}" aria-pressed="${marcados.has(t.c)}" aria-label="Talhão ${esc(t.n)}${ultimos.has(t.c) ? ', já lançado' : ''}">${esc(t.n)}</button>`).join('');
+  if (u) $('#ultimo').innerHTML = `<i style="--n:${corDoUltimo(tocado)}"></i><span><strong>Talhão ${esc(talhoes.get(tocado).n)}, lançado em ${dataBr(u.oc.data.slice(0, 10))}</strong><br>${esc(u.pontos.map(textoPonto).join('. '))}</span><strong>Ver</strong>`;
+  if (faz) $('#fichas').innerHTML = (faz.talhoes.length > 1 ? `<button data-todos aria-pressed="${todos}">Todos</button>` : '') + faz.talhoes.map(t => `<button data-c="${esc(t.c)}" class="${t.centro ? '' : 'sem-mapa'}${ultimos.has(t.c) ? ' feito' : ''}" style="--n:${corDoUltimo(t.c)}" aria-pressed="${marcados.has(t.c)}" aria-label="Talhão ${esc(t.n)}${ultimos.has(t.c) ? ', já lançado' : ''}">${esc(t.n)}</button>`).join('');
 }
 
 function focarFazenda(cod) {
@@ -63,7 +51,7 @@ function buscar() {
   r.hidden = q.length < 2;
   if (r.hidden) return;
   const achou = [...fazendas.values()].filter(x => x.cod.includes(q) || semAcento(x.nome).includes(q)).slice(0, 30);
-  r.innerHTML = achou.map(x => `<button data-faz="${esc(x.cod)}">${esc(x.nome)}<br><span class="fino">${esc(x.cod)}, ${x.talhoes.length} ${x.talhoes.length > 1 ? 'talhões' : 'talhão'}</span></button>`).join('') || '<p>Nenhuma fazenda com esse nome ou código.</p>';
+  r.innerHTML = achou.map(x => `<button data-faz="${esc(x.cod)}">${esc(x.nome)}<br><span class="fino">${esc(x.cod)}, ${plural(x.talhoes.length, 'talhão', 'talhões')}</span></button>`).join('') || '<p>Nenhuma fazenda com esse nome ou código.</p>';
 }
 
 // ---------- já lançado ----------
@@ -87,6 +75,7 @@ async function mostrarLancados() {
     const t = talhoes.get(c);
     if (t.centro) pontosNoMapa.addLayer(L.circleMarker(t.centro, { radius: raioDoPonto(), color: '#fff', weight: 1.5, fillColor: corDoUltimo(c), fillOpacity: 1, interactive: false }));
   }
+  $('#legenda').hidden = !ultimos.size;
   mapa.numerar(); painel();
 }
 const raioDoPonto = () => mapa.getZoom() < 11 ? 4 : 6;
@@ -99,8 +88,8 @@ async function verUltimo() {
   const c = tocado, t = talhoes.get(c), { oc, pontos } = ultimos.get(c);
   $('#tituloUltimo').textContent = `Talhão ${t.n}, ${t.nomeFaz}`;
   $('#quandoUltimo').textContent = `Lançado em ${dataBr(oc.data)}${oc.quem ? ` por ${oc.quem}` : ''}`;
-  $('#pontosUltimo').innerHTML = pontos.map(p => `<p><strong>${esc(textoPonto(p))}</strong></p>`).join('') + (oc.obs ? `<p>${esc(oc.obs)}</p>` : '');
-  $('#msgUltimo').textContent = mensagem(oc);
+  $('#pontosUltimo').innerHTML = pontos.map(p => `<p>${bolinha(p)}<strong>${esc(textoPonto(p))}</strong></p>`).join('') + (oc.obs ? `<p>${esc(oc.obs)}</p>` : '');
+  $('#msgUltimo').innerHTML = balao(oc);
   urlsUltimo.forEach(URL.revokeObjectURL); urlsUltimo = [];
   $('#fotosUltimo').innerHTML = oc.fotos.length ? '<p class="fino">Abrindo as fotos…</p>' : '';
   $('#verUltimo').hidden = false; $('#verUltimo .corpo').scrollTop = 0;
@@ -165,13 +154,12 @@ async function juntarFotos(arquivos) {
   return { locais, falhas };
 }
 function desenharFotos() {
-  $('#fotos').innerHTML = f.fotos.map((x, i) => `<figure><img src="${x.url}" alt="Foto ${i + 1}"><button data-i="${i}" aria-label="Tirar a foto ${i + 1}">×</button></figure>`).join('');
+  $('#fotos').innerHTML = f.fotos.map((x, i) => `<figure><img src="${x.url}" alt="Foto ${i + 1}"><button data-i="${i}" aria-label="Tirar a foto ${i + 1}">${ic('fechar')}</button></figure>`).join('');
 }
 
 // ---------- formulário ----------
 const botoes = (valores, atual) => valores.map(([v, r]) => `<button data-v="${v}" aria-pressed="${v === atual}">${r}</button>`).join('');
 const seg = (id, valores, atual) => $(id).innerHTML = botoes(valores, atual);
-const NIVEIS = [['ALTO', 'Alto'], ['BAIXO', 'Baixo'], ['AUSENTE', 'Ausente']];
 
 const DANINHA = 'PLANTAS DANINHAS', SUGESTOES = ['entrelinha', 'bordadura', 'curvas', 'manchas'];
 const chave = (c, tipo, item) => [c, tipo, item].join('|');
@@ -182,6 +170,7 @@ const marcasDe = item => selecionados().map(c => f.marcas.get(chave(c, f.aba, it
 const itensDoTipo = () => unicos([...f.marcas.values()].filter(m => m.tipo === f.aba).map(m => m.item));
 const itensCheios = () => { const n = selecionados().length; return n ? itensDoTipo().filter(i => marcasDe(i).length === n) : []; };
 const comum = l => l.length && l.every(v => v === l[0]) ? l[0] : null; // null = varia
+const bolinha = p => `<i style="background:${COR[pior(p.nt, p.nc)]}"></i>`;
 const palavras = s => s.split(',').map(x => x.trim()).filter(Boolean);
 
 // Junta as marcas em problemas: primeiro os talhões com o mesmo item e nível, depois os itens nos mesmos talhões.
@@ -201,30 +190,45 @@ function pontosDasMarcas() {
 }
 const semProblema = () => { const com = new Set([...f.marcas.values()].map(m => m.c)); return [...marcados].filter(c => !com.has(c)); };
 
-function cartao(item, marcas, titulo) {
-  const daninha = f.aba === DANINHA;
-  const nivel = (k, nome) => {
+// Botões de nível para um conjunto de marcas. Se os talhões ou os problemas estão diferentes, nenhum fica marcado.
+function niveis(marcas) {
+  const daninha = f.aba === DANINHA, linhas = daninha ? [['nt', 'No talhão'], ['nc', 'No carreador']] : [['nt', 'Intensidade (se quiser)']];
+  return linhas.map(([k, nome]) => {
     const v = comum(marcas.map(m => m[k]));
-    return `<p class="fino">${nome}${v === null && item ? '. Hoje varia por talhão' : ''}</p><div class="segmento" role="group" aria-label="${nome}" data-k="${k}">${botoes(NIVEIS, v)}</div>`;
-  };
-  let det = '';
-  if (item) {
-    const v = comum(marcas.map(m => m.det)), aberto = item === 'Outro' || v !== '' || f.abertos.has(item);
-    det = aberto
-      ? `<p class="fino">${item === 'Outro' ? 'Qual é o problema?' : 'Detalhe'}</p><div class="fichas" data-k="det">${SUGESTOES.map(s => `<button data-v="${s}" aria-pressed="${marcas.every(m => palavras(m.det).includes(s))}">${s}</button>`).join('')}</div><input maxlength="200" autocomplete="off" aria-label="Detalhe de ${esc(rotulo(item))}" value="${esc(v ?? '')}" placeholder="${v === null ? 'Varia por talhão' : ''}">`
-      : '<button class="limpo" data-abrir>Pôr detalhe</button>';
-  }
-  return `<article class="item-lista" data-item="${esc(item)}"><strong>${esc(titulo)}</strong>${nivel('nt', daninha ? 'Nível no talhão' : 'Intensidade (se quiser)')}${daninha ? nivel('nc', 'Nível no carreador') : ''}${det}</article>`;
+    return `<div class="nivel"><span>${nome}${v === null ? '. Hoje está diferente entre eles' : ''}</span><div class="segmento" role="group" aria-label="${nome}" data-k="${k}">${botoes(NIVEIS, v)}</div></div>`;
+  }).join('');
+}
+function detalhe(item, marcas) {
+  if (item !== 'Outro' && !f.detalhes.has(item) && !marcas.some(m => m.det)) return '<button class="limpo" data-detalhar>Pôr detalhe (entrelinha, bordadura...)</button>';
+  const v = comum(marcas.map(m => m.det));
+  return `<div class="nivel"><span>${item === 'Outro' ? 'Qual é o problema?' : 'Detalhe'}</span><div class="fichas" data-k="det">${SUGESTOES.map(s => `<button data-v="${s}" aria-pressed="${marcas.every(m => palavras(m.det).includes(s))}">${s}</button>`).join('')}</div><input maxlength="200" autocomplete="off" aria-label="Detalhe de ${esc(rotulo(item))}" value="${esc(v ?? '')}" placeholder="${v === null ? 'Está diferente entre os talhões' : ''}"></div>`;
+}
+// Como está o problema, em uma linha, para não precisar abrir.
+function situacao(marcas) {
+  const [nt, nc, det] = ['nt', 'nc', 'det'].map(k => comum(marcas.map(m => m[k]))), daninha = f.aba === DANINHA;
+  const n = daninha ? [nt === null ? 'talhão: diferente' : nt && `talhão ${nt}`, nc === null ? 'carreador: diferente' : nc && `carreador ${nc}`].filter(Boolean).join(', ') : nt === null ? 'intensidade diferente' : nt && `intensidade ${nt}`;
+  const t = [n, det === null ? 'detalhe diferente' : det].filter(Boolean).join(', ');
+  return daninha && !n ? `<span class="falta">falta o nível</span>${t ? `, ${esc(t)}` : ''}` : esc(t) || 'toque para pôr intensidade ou detalhe';
+}
+// Com níveis iguais, um cartão só resolve todos. Se já há nível diferente, cada problema fica na sua linha,
+// para o toque num problema novo não mudar o nível dos outros.
+function conferirNiveis() { const ms = itensCheios().flatMap(marcasDe); f.juntos = ['nt', 'nc'].every(k => !ms.length || comum(ms.map(m => m[k])) !== null); }
+function cartoes(itens) {
+  if (itens.length === 1) { const [i] = itens, ms = marcasDe(i); return `<section class="grupo" data-item="${esc(i)}"><h3>${esc(rotulo(i))}</h3>${niveis(ms)}${detalhe(i, ms)}</section>`; }
+  const linhas = itens.map(i => { const ms = marcasDe(i), aberto = i === 'Outro' || f.abertos.has(i); return `<section class="cada" data-item="${esc(i)}"><button data-abrir aria-expanded="${aberto}"><span><strong>${esc(rotulo(i))}</strong><br><span class="fino">${situacao(ms)}</span></span>${ic('descer')}</button>${aberto ? `<div class="grupo">${niveis(ms)}${detalhe(i, ms)}</div>` : ''}</section>`; }).join('');
+  return f.juntos ? `<section class="grupo" data-item=""><h3>${esc(`Mesmo nível para ${itens.map(rotulo).join(', ')}`)}</h3>${niveis(itens.flatMap(marcasDe))}</section><p class="fino">Se algum for diferente, toque nele:</p>${linhas}`
+    : `<h3>Nível de cada um</h3>${linhas}<button class="limpo" data-juntar>Usar o mesmo nível em todos</button>`;
 }
 
 function desenharForm() {
   $('#erroForm').hidden = true;
-  const fs = porFazenda([...marcados]), aba = f.aba, cs = selecionados(), varios = marcados.size > 1;
-  $('#resumoForm').innerHTML = fs.map(z => `<strong>${esc(z.nome)}</strong><br>${z.ts.length > 1 ? 'Talhões' : 'Talhão'} ${z.ts.map(t => esc(t.n)).join(', ')} (${num(areaDe(z.ts))} ha)`).join('<br>');
+  const fs = porFazenda([...marcados]), aba = f.aba, cs = selecionados(), varios = marcados.size > 1, ms = [...f.marcas.values()];
+  const area = num(areaDe(fs.flatMap(z => z.ts)));
+  $('#resumoForm').textContent = fs.length === 1 ? `${fs[0].nome}, ${varios ? `${marcados.size} talhões` : `talhão ${fs[0].ts[0].n}`} (${area} ha)` : `${fs.length} fazendas, ${marcados.size} talhões (${area} ha)`;
   $('#gOnde').hidden = !varios;
-  $('#onde').innerHTML = fs.map(z => `${fs.length > 1 ? `<p class="fino">${esc(z.nome)}</p>` : ''}<div class="fichas talhoes">${z.ts.map(t => `<button data-c="${esc(t.c)}" aria-pressed="${cs.includes(t.c)}" aria-label="Talhão ${esc(t.n)}">${esc(t.n)}</button>`).join('')}</div>`).join('')
-    + (cs.length < marcados.size ? '<button data-todos>Selecionar todos</button>' : marcados.size > 2 ? '<button data-nenhum>Tirar a seleção</button>' : '');
-  $('#tipos').innerHTML = Object.entries(CATALOGO).map(([k, v]) => { const n = new Set([...f.marcas.values()].filter(m => m.tipo === k && cs.includes(m.c)).map(m => m.item)).size; return `<button data-v="${k}" aria-pressed="${k === aba}">${v.nome}${n ? ` (${n})` : ''}</button>`; }).join('');
+  $('#onde').innerHTML = `<button data-todos aria-pressed="${cs.length === marcados.size}">Todos</button>` + fs.map(z => (fs.length > 1 ? `<span class="fino">${esc(z.nome)}</span>` : '')
+    + z.ts.map(t => { const n = ms.filter(m => m.c === t.c).length; return `<button data-c="${esc(t.c)}" aria-pressed="${cs.includes(t.c)}" aria-label="Talhão ${esc(t.n)}, ${n ? plural(n, 'problema', 'problemas') : 'nada anotado'}">${esc(t.n)}${n ? `<b>${n}</b>` : ''}</button>`; }).join('')).join('');
+  $('#tipos').innerHTML = Object.entries(CATALOGO).map(([k, v]) => { const n = new Set(ms.filter(m => m.tipo === k && cs.includes(m.c)).map(m => m.item)).size; return `<button data-v="${k}" aria-pressed="${k === aba}" aria-label="${v.nome}${n ? `, ${n} marcados` : ''}">${ic(v.icone)}<span>${v.curto}</span>${n ? `<b>${n}</b>` : ''}</button>`; }).join('');
   $('#gItens').hidden = !aba;
   const cheios = aba ? itensCheios() : [];
   if (aba) {
@@ -233,23 +237,23 @@ function desenharForm() {
     $('#itens').innerHTML = unicos([...CATALOGO[aba].itens, 'Outro', ...itensDoTipo()]).map(i => {
       const tem = marcasDe(i), parte = tem.length > 0 && tem.length < cs.length;
       const so = parte ? ` (${tem.length > 2 ? `${tem.length} de ${cs.length}` : textoTalhoes(talhoesDe(tem.map(m => m.c)))})` : '';
-      return `<button data-v="${esc(i)}" aria-pressed="${parte ? 'mixed' : tem.length > 0}">${esc(rotulo(i) + so)}</button>`;
+      return `<button data-v="${esc(i)}" aria-pressed="${parte ? 'mixed' : tem.length > 0}">${tem.length && !parte ? ic('certo') : ''}${esc(rotulo(i) + so)}</button>`;
     }).join('');
   }
   $('#cartoes').hidden = !cheios.length;
-  $('#cartoes').innerHTML = (cheios.length > 1 ? cartao('', cheios.flatMap(marcasDe), `Mesmo nível para ${cheios.map(rotulo).join(', ')}`) : '') + cheios.map(i => cartao(i, marcasDe(i), rotulo(i))).join('');
+  $('#cartoes').innerHTML = cheios.length ? cartoes(cheios) : '';
   $('#gAerea').hidden = aba !== DANINHA || !cheios.length;
   seg('#aerea', [['SIM', 'Sim'], ['NÃO', 'Não']], comum(cs.map(c => f.aerea[c] || '')));
   seg('#cana', [['Cana planta', 'Planta'], ['Cana soca', 'Soca']], f.cana);
   desenharAnotado();
 }
 function desenharAnotado() {
-  const pontos = pontosDasMarcas(), fs = porFazenda([...marcados]), sem = new Set(semProblema()), linha = (ts, texto) => `<p><strong>${esc(textoTalhoes(ts))}:</strong> ${esc(texto)}</p>`;
+  const pontos = pontosDasMarcas(), fs = porFazenda([...marcados]), sem = new Set(semProblema()), linha = (ts, texto, sinal) => `<p>${sinal}<span><strong>${esc(textoTalhoes(ts))}</strong><br>${esc(texto)}</span></p>`;
   $('#gAnotado').hidden = !pontos.length;
   $('#anotado').innerHTML = fs.map(z => (fs.length > 1 ? `<p class="fino">${esc(z.nome)}</p>` : '')
-    + pontos.map(p => { const ts = z.ts.filter(t => p.talhoes.includes(t.c)); return ts.length ? linha(ts, textoPonto(p)) : ''; }).join('')
-    + (z.ts.some(t => sem.has(t.c)) ? linha(z.ts.filter(t => sem.has(t.c)), 'nada anotado ainda') : '')).join('');
-  $('#salvar').textContent = marcados.size > 1 ? `Salvar nos ${marcados.size} talhões` : 'Salvar';
+    + pontos.map(p => { const ts = z.ts.filter(t => p.talhoes.includes(t.c)); return ts.length ? linha(ts, textoPonto(p), bolinha(p)) : ''; }).join('')
+    + (z.ts.some(t => sem.has(t.c)) ? linha(z.ts.filter(t => sem.has(t.c)), 'nada anotado ainda', '<i style="border:2px solid var(--baixo)"></i>') : '')).join('');
+  $('#salvar').innerHTML = ic('certo') + (marcados.size > 1 ? `Salvar nos ${marcados.size} talhões` : 'Salvar');
 }
 function mostrarErro(e) { $('#erroForm').textContent = e; $('#erroForm').hidden = !e; }
 function abrirForm() {
@@ -261,12 +265,13 @@ function abrirForm() {
   const u = JSON.parse(localStorage.ultimo || 'null')?.itens, b = $('#repetir');
   b.hidden = !u || !!f.id || !!f.marcas.size;
   if (u) {
-    b.textContent = `Igual ao último: ${u.map(x => rotulo(x.item)).join(', ')}`;
-    b.onclick = () => { for (const c of marcados) for (const { aerea, ...x } of u) { anotar({ c, ...x }); if (aerea) f.aerea[c] = aerea; } f.aba = u[0].tipo; b.hidden = true; desenharForm(); };
+    b.innerHTML = `${ic('repetir')}<span>${esc(`Igual ao último: ${u.map(x => rotulo(x.item)).join(', ')}`)}</span>`;
+    b.onclick = () => { for (const c of marcados) for (const { aerea, ...x } of u) { anotar({ c, ...x }); if (aerea) f.aerea[c] = aerea; } f.aba = u[0].tipo; b.hidden = true; conferirNiveis(); desenharForm(); };
   }
+  f.aba ||= DANINHA; // quase todo lançamento é de planta daninha
   $('#obs').value = f.obs;
   $('#tituloForm').textContent = f.id ? 'Corrigir lançamento' : 'O que você viu?';
-  desenharForm(); desenharFotos();
+  conferirNiveis(); desenharForm(); desenharFotos();
   $('#form').hidden = false; $('#form .corpo').scrollTop = 0;
 }
 
@@ -279,12 +284,12 @@ function falta() {
   if (m) {
     const semDet = incompleta(m) && m.item === 'Outro';
     cs = ms.filter(x => x.tipo === m.tipo && x.item === m.item && (semDet ? !x.det.trim() : !x.nt && !x.nc)).map(x => x.c);
-    f.aba = m.tipo;
+    f.aba = m.tipo; f.abertos.add(m.item);
     e = semDet ? 'escreva qual é o outro problema.' : `marque o nível de ${rotulo(m.item)} no talhão ou no carreador.`;
   } else if (cs.length) e = 'nada anotado. Marque o problema ou tire o talhão no mapa.';
   if (!e) return '';
   f.sel = new Set(cs);
-  desenharForm();
+  conferirNiveis(); desenharForm();
   (m ? [...document.querySelectorAll('#cartoes [data-item]')].find(x => x.dataset.item === m.item) : $('#gOnde')).scrollIntoView({ block: 'start' });
   const ts = talhoesDe(cs).sort(ordemTalhao);
   return `${ts.length > 6 ? `${ts.length} talhões` : textoTalhoes(ts)}: ${e}`;
@@ -308,9 +313,8 @@ async function salvar() {
   if (pontos.every(p => p.talhoes.length === marcados.size)) localStorage.ultimo = JSON.stringify({ itens: pontos.flatMap(({ tipo, itens, nt, nc, aerea, det }) => itens.map(item => ({ tipo, item, nt, nc, aerea, det }))) });
   else localStorage.removeItem('ultimo');
   ultimaOc = oc;
-  const n = itensDe(pontos).length, ts = marcados.size;
-  $('#tituloPronto').textContent = `Salvo: ${n > 1 ? `${n} problemas` : '1 problema'} em ${ts} ${ts > 1 ? 'talhões' : 'talhão'}`;
-  $('#msg').textContent = mensagem(oc);
+  $('#tituloPronto').textContent = `Salvo: ${plural(itensDe(pontos).length, 'problema', 'problemas')} em ${plural(marcados.size, 'talhão', 'talhões')}`;
+  $('#msg').innerHTML = balao(oc);
   $('#form').hidden = true; $('#pronto').hidden = false;
   await mostrarLancados();
   sincronizar();
@@ -323,9 +327,12 @@ function recomecar() {
 // ---------- lançados ----------
 async function abrirLista() {
   const ocs = (await dbLer('oc')).filter(o => !o.apagada).sort((a, b) => b.data.localeCompare(a.data));
-  $('#listaOc').innerHTML = ocs.map(oc => `<article class="item-lista"><div><strong>${esc(itensDe(pontosDe(oc)).map(rotulo).join(', '))}</strong><p class="fino">${dataBr(oc.data)}${oc.fotos.length ? `, ${oc.fotos.length} foto${oc.fotos.length > 1 ? 's' : ''}` : ''}${NUVEM ? (oc.pend ? '. Aguardando envio' : '. Enviado') : ''}</p></div>
-    ${porFazenda(chavesDe(pontosDe(oc))).map(x => `<p>${esc(x.nome)}: ${x.ts.length > 1 ? 'talhões' : 'talhão'} ${x.ts.map(t => esc(t.n)).join(', ')}</p>`).join('')}
-    <div class="fichas"><button class="zap" data-a="zap" data-id="${oc.id}">WhatsApp</button><button data-a="corrigir" data-id="${oc.id}">Corrigir</button><button data-a="apagar" data-id="${oc.id}">Apagar</button></div></article>`).join('') || '<p>Nada lançado ainda. Marque os talhões no mapa para começar.</p>';
+  $('#listaOc').innerHTML = ocs.map(oc => {
+    const pontos = pontosDe(oc), envio = !NUVEM ? '' : oc.pend ? `<span class="situacao espera">${ic('relogio')}A enviar</span>` : `<span class="situacao">${ic('certo')}Enviado</span>`;
+    return `<article class="cartao"><div class="linha"><p class="fino">${dataBr(oc.data)}${oc.fotos.length ? `, ${plural(oc.fotos.length, 'foto', 'fotos')}` : ''}</p>${envio}</div>
+      <div class="anotado">${porFazenda(chavesDe(pontos)).map(x => `<strong>${esc(x.nome)}</strong>` + pontos.map(p => { const ts = x.ts.filter(t => p.talhoes.includes(t.c)); return ts.length ? `<p>${bolinha(p)}<span>${esc(textoTalhoes(ts))}: ${esc(p.itens.map(rotulo).join(', ') + (p.det ? ` (${p.det})` : ''))}</span></p>` : ''; }).join('')).join('')}</div>
+      <div class="acoes-lista"><button class="zap" data-a="zap" data-id="${oc.id}">${ic('conversa')}WhatsApp</button><button data-a="corrigir" data-id="${oc.id}">${ic('lapis')}Corrigir</button><button data-a="apagar" data-id="${oc.id}" aria-label="Apagar" title="Apagar">${ic('lixo')}</button></div></article>`;
+  }).join('') || '<p class="cartao">Nada lançado ainda. Marque os talhões no mapa para começar.</p>';
   $('#lancados').hidden = false;
 }
 async function acaoLista(a, id) {
@@ -357,8 +364,9 @@ async function acaoLista(a, id) {
 const aoTocar = (sel, fn) => $(sel).addEventListener('click', e => { const b = e.target.closest('button'); if (b) fn(b); });
 $('#busca').oninput = buscar;
 aoTocar('#resultados', b => { $('#resultados').hidden = true; $('#busca').value = ''; $('#busca').blur(); focarFazenda(b.dataset.faz); });
-aoTocar('#fichas', b => { const c = b.dataset.c, y = $('#fichas').scrollTop; alternar(c); $('#fichas').scrollTop = y; $(`#fichas [data-c="${c}"]`).focus({ preventScroll: true }); });
-$('#todos').onclick = () => marcar(fazendas.get(fazFoco).talhoes.map(t => t.c));
+aoTocar('#fichas', b => {
+  if ('todos' in b.dataset) { const cs = fazendas.get(fazFoco).talhoes.map(t => t.c); if (cs.some(c => !marcados.has(c))) return marcar(cs); cs.forEach(c => { marcados.delete(c); pintar(c); }); return painel(); }
+  const c = b.dataset.c, y = $('#fichas').scrollTop; alternar(c); $('#fichas').scrollTop = y; $(`#fichas [data-c="${c}"]`).focus({ preventScroll: true }); });
 $('#limpar').onclick = () => { const a = limpar(); avisar('Marcação limpa.', 'Desfazer', () => marcar(a)); };
 $('#aqui').onclick = e => { const c = e.currentTarget.dataset.c; if (!marcados.has(c)) alternar(c); $('#aqui').hidden = true; };
 $('#centrar').onclick = () => gps ? mapa.setView(gps, 16) : avisar('Sem localização. Libere o GPS para este app nas permissões do celular.');
@@ -380,7 +388,7 @@ $('#arqDrone').onchange = async e => {
   avisar(`Fotos em ${achados.length} ${achados.length > 1 ? 'talhões' : 'talhão'}. Confira no mapa antes de seguir.`);
 };
 aoTocar('#fotos', b => { const [x] = f.fotos.splice(+b.dataset.i, 1); URL.revokeObjectURL(x.url); if (!x.nova) fotosApagar.push(x.id); desenharFotos(); });
-aoTocar('#tipos', b => { f.aba = b.dataset.v; desenharForm(); });
+aoTocar('#tipos', b => { f.aba = b.dataset.v; conferirNiveis(); desenharForm(); });
 // O que se marca vale para os talhões selecionados; o que já estava nos outros não muda.
 aoTocar('#itens', b => {
   const item = b.dataset.v, cs = selecionados(), tem = marcasDe(item);
@@ -389,32 +397,37 @@ aoTocar('#itens', b => {
   if (tem.length === cs.length) {
     const este = f;
     tem.forEach(m => f.marcas.delete(chave(m.c, m.tipo, m.item)));
-    f.abertos.delete(item);
-    if (tem.some(m => m.nt || m.nc || m.det)) avisar(`${rotulo(item)}: tirei.`, 'Desfazer', () => { if (f === este) { tem.forEach(anotar); desenharForm(); } });
+    f.abertos.delete(item); f.detalhes.delete(item);
+    if (tem.some(m => m.nt || m.nc || m.det)) avisar(`${rotulo(item)}: tirei.`, 'Desfazer', () => { if (f === este) { tem.forEach(anotar); conferirNiveis(); desenharForm(); } });
   } else {
     const [nt, nc, det] = ['nt', 'nc', 'det'].map(k => comum(tem.map(m => m[k])) ?? '');
+    // Se os outros já têm nível, abre a linha do novo para pôr o dele.
+    if (!nt && !nc && itensCheios().flatMap(marcasDe).some(m => m.nt || m.nc)) f.abertos.add(item);
     cs.filter(c => !tem.some(m => m.c === c)).forEach(c => anotar({ c, tipo: f.aba, item, nt, nc, det }));
   }
-  desenharForm();
+  conferirNiveis(); desenharForm();
 });
 const marcasDoCartao = el => { const i = el.closest('[data-item]').dataset.item; return i ? marcasDe(i) : itensCheios().flatMap(marcasDe); };
 aoTocar('#cartoes', b => {
-  const ms = marcasDoCartao(b), k = b.parentElement.dataset.k, v = b.dataset.v;
-  if ('abrir' in b.dataset) f.abertos.add(b.closest('[data-item]').dataset.item);
-  else if (k === 'det') { const todas = ms.every(m => palavras(m.det).includes(v)); ms.forEach(m => { const l = palavras(m.det).filter(i => i !== v); m.det = (todas ? l : [...l, v]).join(', '); }); }
-  else { const tirar = ms.every(m => m[k] === v); ms.forEach(m => { m[k] = tirar ? '' : v; }); }
+  if ('juntar' in b.dataset) { f.juntos = true; f.abertos.clear(); return desenharForm(); }
+  if ('detalhar' in b.dataset) f.detalhes.add(b.closest('[data-item]').dataset.item);
+  else if ('abrir' in b.dataset) { const i = b.closest('[data-item]').dataset.item; f.abertos.has(i) ? f.abertos.delete(i) : f.abertos.add(i); }
+  else {
+    const ms = marcasDoCartao(b), k = b.parentElement.dataset.k, v = b.dataset.v;
+    if (k === 'det') { const todas = ms.every(m => palavras(m.det).includes(v)); ms.forEach(m => { const l = palavras(m.det).filter(i => i !== v); m.det = (todas ? l : [...l, v]).join(', '); }); }
+    else { const tirar = ms.every(m => m[k] === v); ms.forEach(m => { m[k] = tirar ? '' : v; }); }
+  }
   desenharForm();
 });
 $('#cartoes').addEventListener('input', e => { marcasDoCartao(e.target).forEach(m => { m.det = e.target.value; }); desenharAnotado(); });
 aoTocar('#aerea', b => { const cs = selecionados(), v = b.dataset.v, tirar = cs.every(c => f.aerea[c] === v); cs.forEach(c => { f.aerea[c] = tirar ? '' : v; }); desenharForm(); });
 aoTocar('#cana', b => { f.cana = f.cana === b.dataset.v ? '' : b.dataset.v; desenharForm(); });
 aoTocar('#onde', b => {
-  if ('todos' in b.dataset) f.sel = null;
-  else if ('nenhum' in b.dataset) f.sel = new Set();
+  if ('todos' in b.dataset) f.sel = selecionados().length === marcados.size ? new Set() : null;
   else { const s = new Set(selecionados()), c = b.dataset.c; s.has(c) ? s.delete(c) : s.add(c); f.sel = s; }
-  const y = [...document.querySelectorAll('#onde .talhoes')].map(x => x.scrollTop);
-  desenharForm();
-  document.querySelectorAll('#onde .talhoes').forEach((x, i) => { x.scrollTop = y[i]; });
+  const y = $('#onde').scrollTop;
+  conferirNiveis(); desenharForm();
+  $('#onde').scrollTop = y;
 });
 $('#salvar').onclick = salvar;
 $('#zap').onclick = () => enviarWhatsApp(ultimaOc);
@@ -427,7 +440,8 @@ $('#formQuem').onsubmit = e => { e.preventDefault(); localStorage.quem = $('#nom
 // ---------- envio ----------
 const TEXTO_ENVIO = { ok: 'Tudo enviado ao escritório.', enviando: 'Enviando ao escritório…', rede: 'Sem internet. Envio sozinho quando o sinal voltar, com o app aberto.', entrar: 'Entre de novo para enviar.', erro: 'O escritório não recebeu tudo. Avise o responsável pelo app.' };
 window.aoSincronizar = ({ estado, n }) => {
-  $('#abrirLista').textContent = n ? `Lançados (${n} a enviar)` : 'Lançados';
+  $('#pendentes').hidden = !n; $('#pendentes').textContent = n;
+  $('#abrirLista').title = n ? `${plural(n, 'lançamento', 'lançamentos')} a enviar` : '';
   document.querySelectorAll('.estado-envio').forEach(p => { p.hidden = false; p.textContent = TEXTO_ENVIO[estado]; p.classList.toggle('erro', estado === 'erro' || estado === 'entrar'); });
   if (!$('#lancados').hidden && estado !== 'enviando') abrirLista();
   if (estado === 'ok' && mapa) buscarLancados();
@@ -459,6 +473,7 @@ if (NUVEM) {
     pontosNoMapa.eachLayer(p => p.setRadius(raioDoPonto()));
   });
   mapa.fitBounds(limites([...talhoes.values()]));
+  $('#legenda').innerHTML = 'Já lançado' + NIVEIS_TODOS.map(([k, r]) => `<span><i style="background:${COR[k]}"></i>${r}</span>`).join('');
   painel();
   if (NUVEM) await abrirRecebidas().catch(() => {});
   await mostrarLancados();

@@ -1,1 +1,27 @@
-{"name":"Vistoria de campo","short_name":"Vistoria","lang":"pt-BR","start_url":"./","display":"standalone","background_color":"#f5f4f0","theme_color":"#fac624","icons":[{"src":"icone.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{
+ "name": "Vistoria de campo",
+ "short_name": "Vistoria",
+ "lang": "pt-BR",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#f1f5f9",
+ "theme_color": "#0f172a",
+ "icons": [
+  {
+   "src": "icone-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icone-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icone-mascara.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

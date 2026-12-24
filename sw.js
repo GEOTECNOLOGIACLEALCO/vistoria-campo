@@ -1,7 +1,8 @@
 // Guarda o app e a base de talhões no aparelho para abrir sem internet.
 // Ao publicar mudança em qualquer arquivo, troque a versão.
-const VERSAO = '20261224-101010';
+const VERSAO = '20261224-105741';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'config.js', 'comum.js', 'nuvem.js', 'campo.js', 'manifest.json', 'icone.svg',
+  'escritorio.html', 'escritorio.css', 'analise.js', 'relatorio.js', 'escritorio.js', 'clealco.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSAO).then(async c => {

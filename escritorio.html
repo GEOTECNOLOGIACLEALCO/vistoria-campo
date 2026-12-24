@@ -2,29 +2,87 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vistorias: escritório</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Vistorias: painel e relatórios</title>
 <link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin>
 <link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="escritorio.css">
 </head>
 <body class="escritorio">
-<div class="barra">
-  <h1>Vistorias de campo</h1>
-  <label>De<input type="date" id="de"></label>
-  <label>Até<input type="date" id="ate"></label>
-  <label>Tipo<select id="tipo"></select></label>
-  <label>Problema<select id="item"></select></label>
-  <label>Fazenda<input type="search" id="faz" placeholder="Nome ou código"></label>
-  <button id="exportar">Baixar para o Power BI</button>
-</div>
-<aside class="lado"><div class="resumo" id="resumo">Carregando…</div><div id="lista"></div></aside>
-<main class="area-mapa"><div id="mapa"></div><div class="legenda" id="legenda"></div></main>
+<header class="cabeca">
+  <div class="marca"><img src="icone.svg" width="38" height="38" alt=""><div><h1>Vistoria de campo</h1><p class="fino" id="atualizado">Carregando…</p></div></div>
+  <nav class="abas" id="abas" aria-label="Telas">
+    <button data-v="painel"><i data-ic="painel"></i>Painel</button>
+    <button data-v="mapa"><i data-ic="mapa"></i>Mapa</button>
+    <button data-v="comparar"><i data-ic="dividir"></i>Comparar</button>
+    <button data-v="relatorio"><i data-ic="documento"></i>Relatório</button>
+  </nav>
+  <div class="acoes"><a class="botao" id="irCampo" href="./" hidden><i data-ic="mapa"></i>Lançar</a><button id="exportar"><i data-ic="baixar"></i>Baixar para o Power BI</button></div>
+</header>
+
+<section class="filtros" id="filtros" aria-label="Filtros">
+  <div class="linha-tipos so-geral"><div class="alternar tipos-linha" id="tipos" role="group" aria-label="Tipo de problema"></div><button id="verCampos" aria-expanded="false"><i data-ic="calendario"></i><span id="resumoFiltro"></span></button></div>
+  <div class="campos">
+    <label class="so-geral">Período<select id="periodo"></select></label>
+    <label class="so-geral" data-so-datas>De<input type="date" id="de"></label>
+    <label class="so-geral" data-so-datas>Até<input type="date" id="ate"></label>
+    <label class="so-geral">Problema<select id="item"></select></label>
+    <label>Unidade<select id="unidade"></select></label>
+    <label class="cresce">Fazenda<input type="search" id="faz" placeholder="Nome ou código"></label>
+    <button id="limpar" hidden>Limpar filtros</button>
+  </div>
+</section>
+
+<main id="conteudo">
+  <p class="espera" id="espera">Abrindo as vistorias…</p>
+
+  <section class="visao" id="v-painel" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="duas">
+      <article class="quadro"><header><div class="cresce"><h2 id="tituloEvo"></h2><p class="fino" id="datasEvo"></p></div><div class="alternar" id="metrica" role="group" aria-label="Contar por"></div><div class="alternar" id="passo" role="group" aria-label="Agrupar por"></div></header>
+        <div id="evolucao"></div><div class="linha pe"><div id="legendaEvo"></div><p class="fino">Toque numa coluna para ver no mapa</p></div>
+        <details><summary>Ver os números</summary><div class="rolar" id="numerosEvo"></div></details></article>
+      <article class="quadro"><header><h2 id="tituloRanking"></h2></header><div id="ranking"></div></article>
+    </div>
+    <article class="quadro" id="qLinha" hidden><header><h2 id="tituloLinha"></h2></header><div class="rolar" id="linha"></div><div id="legendaLinha"></div></article>
+    <article class="quadro"><header><div class="cresce"><h2 id="tituloQuadros"></h2><p class="fino" id="dicaQuadros"></p></div><button id="voltarTipo" hidden><i data-ic="voltar"></i>Todos os tipos</button></header><div class="quadros" id="quadros"></div></article>
+    <article class="quadro"><nav class="abas-tabela" id="abasTabela" aria-label="Tabelas"></nav><div class="rolar" id="tabela"></div></article>
+  </section>
+
+  <section class="visao tela" id="v-mapa" hidden>
+    <aside class="lado"><div class="resumo" id="resumo"></div><div id="lista"></div></aside>
+    <div class="area-mapa"><div id="mapa"></div><div class="alternar sobre" id="modo" role="group" aria-label="Cor do mapa"></div><div class="legenda" id="legenda"></div></div>
+    <div class="tempo"><button class="redondo principal" id="tocar" aria-label="Passar mês a mês"></button><div class="cresce" id="tempo"></div><div class="tempo-texto"><strong id="tempoTitulo"></strong><p class="fino" id="tempoDetalhe"></p><button class="limpo" id="tempoTodo" hidden>Ver o período todo</button></div></div>
+  </section>
+
+  <section class="visao tela" id="v-comparar" hidden>
+    <div class="ferramentas"><div class="alternar" id="modoC" role="group" aria-label="Cor dos mapas"></div><div class="alternar" id="metricaC" role="group" aria-label="Contar por"></div><label class="caixa"><input type="checkbox" id="juntos" checked>Mover os mapas juntos</label><button id="pdfC"><i data-ic="documento"></i>Relatório desta comparação</button></div>
+    <div class="metades" id="metades"></div>
+    <div class="placar" id="placar"></div>
+  </section>
+
+  <section class="visao" id="v-relatorio" hidden>
+    <div class="ferramentas"><div class="alternar" id="modeloR" role="group" aria-label="Relatório"></div>
+      <div class="escolher" id="escolherFaz" hidden><button id="abrirFaz" aria-expanded="false"><i data-ic="casa"></i><span id="resumoFaz"></span><i data-ic="descer"></i></button>
+        <div class="painel-faz" id="painelFaz" hidden><input type="search" id="buscaFaz" placeholder="Buscar fazenda" aria-label="Buscar fazenda"><div class="linha"><button class="mini" id="marcarFaz">Marcar todas</button><button class="mini" id="limparFaz">Limpar</button><button class="mini principal" id="prontoFaz">Gerar</button></div><div class="lista-faz" id="listaFaz"></div></div></div>
+      <p class="fino cresce" id="avisoR"></p>
+      <button class="principal" id="pdf"><i data-ic="baixar"></i><span>Salvar em PDF</span></button></div>
+    <div id="docs"></div>
+  </section>
+</main>
+<div id="aviso" role="status" hidden><span></span><button hidden></button></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 <script src="comum.js"></script>
 <script src="nuvem.js"></script>
+<script src="analise.js"></script>
+<script src="relatorio.js"></script>
 <script src="escritorio.js"></script>
 </body>
 </html>
